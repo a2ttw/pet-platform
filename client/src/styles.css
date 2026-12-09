@@ -1,0 +1,146 @@
+/* Дизайн-система на чистом CSS: токены -> база -> компоненты. Без UI-библиотек.
+   План (frontend-design): предмет — ветеринарные карточки и доверие к сведениям.
+   Палитра: тёмно-зелёный #2f6b4f (проверка/одобрение), нейтральный фон #f7f6f2,
+   чернильный #1d2b27 для текста, мягкая готовка #e3efe8 для лейблов статусов.
+   Типографика: одна система Segoe UI/Inter, крупный заголовок с text-wrap: balance.
+   Композиция: левая выравниваемая сетка, один акцентный блок-герой; без градиентов
+   и декоративных «01/02/03», без ALL-CAPS-eyebrow и без тени на каждом элементе.
+   Принцип: сначала читается статус достоверности, затем фотография, затем текст. */
+:root {
+  --color-bg: #f7f6f2;
+  --color-surface: #ffffff;
+  --color-ink: #1d2b27;
+  --color-muted: #61726c;
+  --color-accent: #2f6b4f;
+  --color-accent-soft: #e3efe8;
+  --color-border: #d9e0db;
+  --color-danger: #a13b32;
+  --color-warning: #9a6b1f;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 6px 20px rgb(29 43 39 / 8%);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --font: "Segoe UI", "Inter", system-ui, -apple-system, Arial, sans-serif;
+  --content: 1160px;
+  --tap: 44px;
+}
+
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--color-ink);
+  background: var(--color-bg);
+  line-height: 1.5;
+}
+a { color: var(--color-accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, .button, select, input[type="submit"] { min-height: var(--tap); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+.skip-link { position: absolute; left: -9999px; top: 0; padding: var(--space-2) var(--space-3); background: var(--color-surface); z-index: 10; }
+.skip-link:focus { left: var(--space-3); }
+h1, h2, h3 { line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
+h1 { font-size: clamp(1.9rem, 4vw, 3rem); margin: 0 0 var(--space-4); }
+h2 { font-size: clamp(1.4rem, 2.5vw, 2rem); margin: 0 0 var(--space-4); }
+p { margin: 0 0 var(--space-3); }
+
+.container { width: min(100% - 2 * var(--space-4), var(--content)); margin-inline: auto; }
+.site-header { background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.site-header .container { display: flex; align-items: center; gap: var(--space-4); min-height: 68px; flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 1.25rem; color: var(--color-ink); }
+.nav { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-left: auto; }
+.nav a { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); }
+.nav a:hover { background: var(--color-accent-soft); text-decoration: none; }
+main { padding: var(--space-6) 0 var(--space-6); }
+.hero {
+  background: var(--color-accent-soft);
+  border-radius: var(--radius);
+  padding: clamp(var(--space-5), 5vw, var(--space-6));
+  margin-bottom: var(--space-6);
+}
+.hero p { max-width: 62ch; color: var(--color-muted); font-size: 1.1rem; }
+.grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  box-shadow: var(--shadow);
+}
+.card h3 { margin: 0 0 var(--space-2); }
+.card-meta { color: var(--color-muted); font-size: 0.9rem; }
+.card-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  margin-bottom: var(--space-3);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: #fff;
+  cursor: pointer;
+}
+.button:hover { background: #255941; text-decoration: none; }
+.button.secondary { background: transparent; color: var(--color-accent); }
+.button.danger { background: var(--color-danger); border-color: var(--color-danger); }
+
+label { display: block; font-weight: 600; margin-bottom: var(--space-1); }
+input, select, textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+textarea { min-height: 110px; resize: vertical; }
+.form { max-width: 520px; }
+.form-row { display: grid; gap: var(--space-3); grid-template-columns: 1fr 1fr; }
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-5); }
+.filters select, .filters input { width: auto; min-width: 160px; margin: 0; }
+.error { color: var(--color-danger); margin-bottom: var(--space-3); }
+.notice { background: var(--color-accent-soft); padding: var(--space-3); border-radius: var(--radius-sm); margin-bottom: var(--space-3); }
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.badge.rejected { background: #f6e7e5; color: var(--color-danger); }
+.badge.pending { background: #f6f0e1; color: var(--color-warning); }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { text-align: left; padding: var(--space-3); border-bottom: 1px solid var(--color-border); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 767px) {
+  .nav { width: 100%; margin-left: 0; gap: var(--space-1); }
+  .form-row { grid-template-columns: 1fr; }
+  .filters select, .filters input { width: 100%; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .container { width: min(100% - 2 * var(--space-5), var(--content)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; transition: none !important; }
+}

@@ -1,0 +1,2 @@
+verify-email for test-1796829484339150@example.com
+http://localhost:3000/?verify-email=a6839b564a4d39b1f785aaf9a6ecdaf588e45c15fbaaaee6f4d3432f6e904ca4

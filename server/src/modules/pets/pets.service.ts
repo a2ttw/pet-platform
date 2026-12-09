@@ -1,0 +1,246 @@
+import { badRequest, forbidden, notFound } from '../../common/errors';
+import { pool } from '../../db/pool';
+
+export interface PetInput {
+  name: string;
+  breedId: string;
+  regionId?: string;
+  sex: 'MALE' | 'FEMALE' | 'UNKNOWN';
+  birthDate?: string;
+  weightKg?: number;
+  sizeCategory?: 'SMALL' | 'MEDIUM' | 'LARGE';
+  heightCm?: number;
+  bodyLengthCm?: number;
+  coatType?: string;
+  color?: string;
+  isVaccinated?: boolean;
+  isSterilized?: boolean;
+  isTrained?: boolean;
+  description?: string;
+}
+
+const PET_SELECT = `
+  SELECT p.id, p.name, p.sex, p.birth_date, p.weight_kg, p.size_category, p.height_cm,
+         p.body_length_cm, p.coat_type, p.color, p.is_vaccinated, p.is_sterilized,
+         p.is_trained, p.description, p.created_at, p.updated_at,
+         b.name AS breed, s.name AS species, rg.name AS region,
+         v.document_status, v.photo_status, v.moderation_status, v.comment_status,
+         v.vaccination_status, v.sterilization_status, v.training_status,
+         v.checked_by, v.checked_at,
+         l.id AS listing_id, l.status AS listing_status, l.published_at, l.rejection_reason
+    FROM pet p
+    JOIN breed b ON b.id = p.breed_id
+    JOIN species s ON s.id = b.species_id
+    LEFT JOIN region rg ON rg.id = p.region_id
+    LEFT JOIN verification v ON v.id = p.verification_id
+    LEFT JOIN listing l ON l.pet_id = p.id
+`;
+
+export async function listPets(userId: string, isAdmin: boolean) {
+  const result = await pool.query(
+    `${PET_SELECT} ${isAdmin ? '' : 'WHERE p.owner_id = $1'} ORDER BY p.created_at DESC`,
+    isAdmin ? [] : [userId],
+  );
+  return result.rows;
+}
+
+export async function createPet(userId: string, input: PetInput) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const verification = await client.query<{ id: string }>('INSERT INTO verification DEFAULT VALUES RETURNING id');
+    const created = await client.query<{ id: string }>(
+      `INSERT INTO pet (
+        owner_id, breed_id, region_id, verification_id, name, sex, birth_date, weight_kg,
+        size_category, height_cm, body_length_cm, coat_type, color, is_vaccinated,
+        is_sterilized, is_trained, description
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+      [
+        userId, input.breedId, input.regionId || null, verification.rows[0].id, input.name, input.sex,
+        input.birthDate || null, input.weightKg ?? null, input.sizeCategory || null,
+        input.heightCm ?? null, input.bodyLengthCm ?? null, input.coatType || null,
+        input.color || null, input.isVaccinated ?? false, input.isSterilized ?? false,
+        input.isTrained ?? false, input.description || null,
+      ],
+    );
+    await client.query('COMMIT');
+    return getPet(created.rows[0].id, userId, false);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getPet(id: string, _userId: string, _isAdmin: boolean) {
+  const result = await pool.query(`${PET_SELECT} WHERE p.id = $1`, [id]);
+  const pet = result.rows[0];
+  if (!pet) throw notFound('Карточка питомца не найдена');
+  return pet;
+}
+
+export async function assertOwner(id: string, userId: string, isAdmin: boolean): Promise<void> {
+  const result = await pool.query<{ owner_id: string }>('SELECT owner_id FROM pet WHERE id = $1', [id]);
+  if (!result.rowCount) throw notFound('Карточка питомца не найдена');
+  if (!isAdmin && result.rows[0].owner_id !== userId) throw forbidden();
+}
+
+export async function updatePet(id: string, userId: string, isAdmin: boolean, input: Partial<PetInput>) {
+  await assertOwner(id, userId, isAdmin);
+  const fields: string[] = [];
+  const values: unknown[] = [];
+  const map: Record<keyof PetInput, string> = {
+    name: 'name', breedId: 'breed_id', regionId: 'region_id', sex: 'sex', birthDate: 'birth_date',
+    weightKg: 'weight_kg', sizeCategory: 'size_category', heightCm: 'height_cm',
+    bodyLengthCm: 'body_length_cm', coatType: 'coat_type', color: 'color',
+    isVaccinated: 'is_vaccinated', isSterilized: 'is_sterilized', isTrained: 'is_trained',
+    description: 'description',
+  };
+  for (const [key, column] of Object.entries(map)) {
+    const value = input[key as keyof PetInput];
+    if (value !== undefined) {
+      values.push(value);
+      fields.push(`${column} = $${values.length}`);
+    }
+  }
+  if (!fields.length) throw badRequest('Нет полей для обновления');
+  values.push(id);
+  await pool.query(`UPDATE pet SET ${fields.join(', ')} WHERE id = $${values.length}`, values);
+  return getPet(id, userId, isAdmin);
+}
+
+export async function deletePet(id: string, userId: string, isAdmin: boolean): Promise<void> {
+  await assertOwner(id, userId, isAdmin);
+  await pool.query('DELETE FROM pet WHERE id = $1', [id]);
+}
+
+export async function getPetDetails(id: string, userId: string, isAdmin: boolean) {
+  const pet = await getPet(id, userId, isAdmin);
+  const [photos, documents, comments] = await Promise.all([
+    pool.query(
+      `SELECT ph.id, ph.sort_order, ph.is_main, f.id AS file_id, f.original_name, f.mime_type
+         FROM photos ph JOIN file f ON f.id = ph.file_id WHERE ph.pet_id = $1 ORDER BY ph.sort_order`,
+      [id],
+    ),
+    pool.query(
+      `SELECT d.id, d.doc_number, d.issued_at, d.organization, d.status, d.comment,
+              t.name AS doc_type, f.id AS file_id, f.original_name
+         FROM vetdoc d JOIN doctype t ON t.id = d.doc_type_id JOIN file f ON f.id = d.file_id
+        WHERE d.pet_id = $1 ORDER BY d.created_at DESC`,
+      [id],
+    ),
+    pool.query(
+      `SELECT c.id, c.text, c.status, c.created_at, u.name AS author
+         FROM comment c JOIN "user" u ON u.id = c.author_id
+        WHERE c.listing_id = (SELECT id FROM listing WHERE pet_id = $1)
+          AND (c.status = 'VISIBLE' OR $2 = true)
+        ORDER BY c.created_at DESC`,
+      [id, isAdmin],
+    ),
+  ]);
+  return { ...pet, photos: photos.rows, documents: documents.rows, comments: comments.rows };
+}
+
+const FLAG_COLUMNS = [
+  'document_status', 'photo_status', 'moderation_status', 'comment_status',
+  'vaccination_status', 'sterilization_status', 'training_status',
+] as const;
+
+export type VerificationFlags = Partial<Record<(typeof FLAG_COLUMNS)[number], string>>;
+
+export async function setVerification(petId: string, flags: VerificationFlags, adminId: string) {
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  for (const column of FLAG_COLUMNS) {
+    const value = flags[column];
+    if (value !== undefined) {
+      values.push(value);
+      sets.push(`${column} = $${values.length}`);
+    }
+  }
+  if (!sets.length) throw badRequest('Не передано ни одного статуса');
+  values.push(adminId, petId);
+  const result = await pool.query<{ id: string }>(
+    `UPDATE verification SET ${sets.join(', ')}, checked_by = $${values.length - 1}, checked_at = now()
+       FROM pet WHERE pet.verification_id = verification.id AND pet.id = $${values.length}
+     RETURNING verification.id`,
+    values,
+  );
+  if (!result.rowCount) throw notFound();
+  await pool.query(
+    `INSERT INTO audit (user_id, action, entity_type, entity_id, details)
+     VALUES ($1, 'VERIFICATION_SET', 'PET', $2, $3::jsonb)`,
+    [adminId, petId, JSON.stringify(flags)],
+  );
+  await pool.query(
+    `INSERT INTO notification (user_id, type, title, text, link)
+     SELECT owner_id, 'MODERATION', 'Статусы питомца обновлены', 'Администратор проверил сведения о питомце', '/pet/' || $1
+       FROM pet WHERE id = $1`,
+    [petId],
+  );
+  return getPet(petId, adminId, true);
+}
+
+export async function publishPet(petId: string, userId: string, isAdmin: boolean): Promise<void> {
+  await assertOwner(petId, userId, isAdmin);
+  await pool.query(
+    `INSERT INTO listing (pet_id, title, description, status)
+     SELECT p.id, p.name, p.description, 'PENDING' FROM pet p WHERE p.id = $1
+     ON CONFLICT (pet_id) DO UPDATE SET status = 'PENDING', rejection_reason = NULL, updated_at = now()`,
+    [petId],
+  );
+}
+
+export async function moderateListing(listingId: string, decision: 'PUBLISHED' | 'REJECTED', adminId: string, reason?: string) {
+  const result = await pool.query<{ pet_id: string; owner_id: string }>(
+    `SELECT l.pet_id, p.owner_id FROM listing l JOIN pet p ON p.id = l.pet_id WHERE l.id = $1`,
+    [listingId],
+  );
+  if (!result.rowCount) throw notFound('Анкета не найдена');
+  if (decision === 'REJECTED' && !reason) throw badRequest('Укажите причину отклонения');
+  await pool.query(
+    `UPDATE listing SET status = $2, moderated_by = $3, moderated_at = now(),
+       published_at = CASE WHEN $2::varchar = 'PUBLISHED' THEN now() ELSE published_at END,
+       rejection_reason = $4, updated_at = now() WHERE id = $1`,
+    [listingId, decision, adminId, reason || null],
+  );
+  await pool.query(
+    `UPDATE verification SET moderation_status = $2, checked_by = $3, checked_at = now()
+       FROM pet WHERE pet.id = (SELECT pet_id FROM listing WHERE id = $1) AND pet.verification_id = verification.id`,
+    [listingId, decision === 'PUBLISHED' ? 'CONFIRMED' : 'REJECTED', adminId],
+  );
+  await pool.query(
+    `INSERT INTO audit (user_id, action, entity_type, entity_id, details)
+     VALUES ($1, 'LISTING_MODERATED', 'LISTING', $2, $3::jsonb)`,
+    [adminId, listingId, JSON.stringify({ decision, reason })],
+  );
+  await pool.query(
+    `INSERT INTO notification (user_id, type, title, text, link)
+     VALUES ($1, 'MODERATION', $2, $3, $4)`,
+    [
+      result.rows[0].owner_id,
+      decision === 'PUBLISHED' ? 'Анкета опубликована' : 'Анкета отклонена',
+      reason || 'Ваша анкета прошла проверку',
+      `/pet/${result.rows[0].pet_id}`,
+    ],
+  );
+}
+
+export async function addComment(listingId: string, authorId: string, text: string) {
+  const result = await pool.query<{ id: string }>(
+    `INSERT INTO comment (listing_id, author_id, text) VALUES ($1, $2, $3) RETURNING id`,
+    [listingId, authorId, text],
+  );
+  const owner = await pool.query<{ owner_id: string }>(
+    `SELECT p.owner_id FROM listing l JOIN pet p ON p.id = l.pet_id WHERE l.id = $1`,
+    [listingId],
+  );
+  if (owner.rowCount && owner.rows[0].owner_id !== authorId) {
+    await pool.query(
+      `INSERT INTO notification (user_id, type, title, text, link) VALUES ($1, 'COMMENT', 'Новый комментарий', $2, $3)`,
+      [owner.rows[0].owner_id, text.slice(0, 120), `/listing/${listingId}`],
+    );
+  }
+  return { id: result.rows[0].id };
+}
