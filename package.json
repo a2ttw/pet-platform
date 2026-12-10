@@ -10,6 +10,7 @@
     "start": "npm --prefix server run start",
     "migrate": "npm --prefix server run migrate",
     "seed": "npm --prefix server run seed",
+    "db:init": "npm --prefix server run migrate && npm --prefix server run seed",
     "test": "npm --prefix server test",
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
     "db:up": "docker-compose up -d db",

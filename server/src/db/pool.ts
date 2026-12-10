@@ -3,8 +3,10 @@ import { config } from '../config/env';
 
 export const pool = new Pool({
   connectionString: config.databaseUrl,
-  max: 10,
+  max: 20,
   idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
+  options: '-c statement_timeout=5000',
 });
 
 pool.on('error', (error) => {

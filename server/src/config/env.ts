@@ -24,6 +24,9 @@ export const config = {
   refreshTtl: required('JWT_REFRESH_TTL', '7d'),
   webBaseUrl: required('WEB_BASE_URL', 'http://localhost:3000'),
   uploadDir: path.resolve(process.cwd(), required('UPLOAD_DIR', './uploads')),
+  smtpHost: required('SMTP_HOST', 'localhost'),
+  smtpPort: Number(required('SMTP_PORT', '1025')),
+  smtpFrom: required('SMTP_FROM', 'no-reply@pet-platform.local'),
   maxPhotoBytes: Number(required('MAX_PHOTO_BYTES', String(10 * 1024 * 1024))),
   maxDocBytes: Number(required('MAX_DOC_BYTES', String(25 * 1024 * 1024))),
 };

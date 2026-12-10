@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireAdmin } from '../../middleware/auth';
+import { requirePetOwnerOrAdmin } from '../../middleware/owner';
 import { asyncRoute } from '../../middleware/async';
 import { pool } from '../../db/pool';
 import { forbidden, notFound } from '../../common/errors';
@@ -14,10 +15,10 @@ const petSchema = z.object({
   regionId: z.string().uuid().optional(),
   sex: z.enum(['MALE', 'FEMALE', 'UNKNOWN']).default('UNKNOWN'),
   birthDate: z.string().date().optional(),
-  weightKg: z.number().positive().optional(),
+  weightKg: z.number().positive().max(999.99).optional(),
   sizeCategory: z.enum(['SMALL', 'MEDIUM', 'LARGE']).optional(),
-  heightCm: z.number().int().positive().optional(),
-  bodyLengthCm: z.number().int().positive().optional(),
+  heightCm: z.number().int().positive().max(32767).optional(),
+  bodyLengthCm: z.number().int().positive().max(32767).optional(),
   coatType: z.string().optional(),
   color: z.string().optional(),
   isVaccinated: z.boolean().optional(),
@@ -28,11 +29,24 @@ const petSchema = z.object({
 
 petsRouter.use(requireAuth);
 
+petsRouter.param('id', (req, _res, next, value) => {
+  try {
+    z.string().uuid().parse(value);
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 petsRouter.get(
   '/',
   asyncRoute(async (req, res) => {
     const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'MODERATOR';
-    res.json(await service.listPets(req.user!.sub, isAdmin));
+    const paging = z.object({
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(50).default(20),
+    }).parse(req.query);
+    res.json(await service.listPets(req.user!.sub, isAdmin, paging.page, paging.limit));
   }),
 );
 
@@ -46,16 +60,16 @@ petsRouter.post(
 
 petsRouter.get(
   '/:id',
+  requirePetOwnerOrAdmin,
   asyncRoute(async (req, res) => {
     const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'MODERATOR';
-    const pet = await service.getPetDetails(req.params.id, req.user!.sub, isAdmin);
-    if (!isAdmin && !(await isOwner(req.params.id, req.user!.sub))) throw forbidden();
-    res.json(pet);
+    res.json(await service.getPetDetails(req.params.id, req.user!.sub, isAdmin));
   }),
 );
 
 petsRouter.patch(
   '/:id',
+  requirePetOwnerOrAdmin,
   asyncRoute(async (req, res) => {
     const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'MODERATOR';
     const input = petSchema.partial().parse(req.body);
@@ -65,6 +79,7 @@ petsRouter.patch(
 
 petsRouter.delete(
   '/:id',
+  requirePetOwnerOrAdmin,
   asyncRoute(async (req, res) => {
     const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'MODERATOR';
     await service.deletePet(req.params.id, req.user!.sub, isAdmin);
@@ -74,8 +89,8 @@ petsRouter.delete(
 
 petsRouter.post(
   '/:id/photos',
+  requirePetOwnerOrAdmin,
   asyncRoute(async (req, res) => {
-    await service.assertOwner(req.params.id, req.user!.sub, false);
     const input = z.object({ fileId: z.string().uuid(), sortOrder: z.number().int().min(0), isMain: z.boolean().optional() }).parse(req.body);
     const count = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM photos WHERE pet_id = $1', [req.params.id]);
     if (Number(count.rows[0].count) >= 10) throw forbidden('Можно загрузить не более 10 фотографий');
@@ -90,8 +105,8 @@ petsRouter.post(
 
 petsRouter.post(
   '/:id/documents',
+  requirePetOwnerOrAdmin,
   asyncRoute(async (req, res) => {
-    await service.assertOwner(req.params.id, req.user!.sub, false);
     const input = z.object({
       fileId: z.string().uuid(),
       docTypeId: z.string().uuid(),
@@ -112,6 +127,7 @@ petsRouter.post(
 
 petsRouter.post(
   '/:id/publish',
+  requirePetOwnerOrAdmin,
   asyncRoute(async (req, res) => {
     const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'MODERATOR';
     await service.publishPet(req.params.id, req.user!.sub, isAdmin);
@@ -129,21 +145,31 @@ petsRouter.post(
   }),
 );
 
-async function isOwner(petId: string, userId: string): Promise<boolean> {
-  const result = await pool.query<{ owner_id: string }>('SELECT owner_id FROM pet WHERE id = $1', [petId]);
-  return !!result.rowCount && result.rows[0].owner_id === userId;
-}
-
 export const moderationRouter = Router();
 moderationRouter.use(requireAuth, requireAdmin);
 
+moderationRouter.param('id', (req, _res, next, value) => {
+  try {
+    z.string().uuid().parse(value);
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 moderationRouter.get(
   '/queue',
-  asyncRoute(async (_req, res) => {
+  asyncRoute(async (req, res) => {
+    const paging = z.object({
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(50).default(20),
+    }).parse(req.query);
     const result = await pool.query(
       `SELECT l.id, l.status, l.title, l.created_at, p.name AS pet_name, u.name AS owner
          FROM listing l JOIN pet p ON p.id = l.pet_id JOIN "user" u ON u.id = p.owner_id
-        WHERE l.status IN ('PENDING', 'DRAFT') ORDER BY l.created_at`,
+        WHERE l.status IN ('PENDING', 'DRAFT') ORDER BY l.created_at
+        LIMIT $1 OFFSET $2`,
+      [paging.limit, (paging.page - 1) * paging.limit],
     );
     res.json(result.rows);
   }),
@@ -187,6 +213,58 @@ moderationRouter.patch(
   }),
 );
 
+moderationRouter.patch(
+  '/users/:id/block',
+  asyncRoute(async (req, res) => {
+    const reason = z.string().min(1).parse(req.body?.reason);
+    if (req.params.id === req.user!.sub) throw forbidden('Нельзя заблокировать себя');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `INSERT INTO blacklist (user_id, admin_id, reason) VALUES ($1, $2, $3)`,
+        [req.params.id, req.user!.sub, reason],
+      );
+      await client.query(`UPDATE "user" SET status = 'BLOCKED' WHERE id = $1`, [req.params.id]);
+      await client.query('DELETE FROM session WHERE user_id = $1', [req.params.id]);
+      await client.query(
+        `INSERT INTO audit (user_id, action, entity_type, entity_id, details)
+         VALUES ($1, 'USER_BLOCKED', 'USER', $2, $3::jsonb)`,
+        [req.user!.sub, req.params.id, JSON.stringify({ reason })],
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    res.json({ message: 'Пользователь заблокирован' });
+  }),
+);
+
+moderationRouter.patch(
+  '/users/:id/unblock',
+  asyncRoute(async (req, res) => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `UPDATE blacklist SET unblocked_at = now() WHERE user_id = $1 AND unblocked_at IS NULL`,
+        [req.params.id],
+      );
+      await client.query(`UPDATE "user" SET status = 'ACTIVE' WHERE id = $1`, [req.params.id]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    res.json({ message: 'Пользователь разблокирован' });
+  }),
+);
+
 export const complaintsRouter = Router();
 complaintsRouter.use(requireAuth);
 
@@ -211,9 +289,15 @@ complaintsRouter.post(
 complaintsRouter.get(
   '/',
   requireAdmin,
-  asyncRoute(async (_req, res) => {
+  asyncRoute(async (req, res) => {
+    const paging = z.object({
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(50).default(20),
+    }).parse(req.query);
     const result = await pool.query(
-      `SELECT c.*, u.name AS complainant FROM complaint c JOIN "user" u ON u.id = c.complainant_id ORDER BY c.created_at DESC`,
+      `SELECT c.*, u.name AS complainant FROM complaint c JOIN "user" u ON u.id = c.complainant_id
+        ORDER BY c.created_at DESC LIMIT $1 OFFSET $2`,
+      [paging.limit, (paging.page - 1) * paging.limit],
     );
     res.json(result.rows);
   }),

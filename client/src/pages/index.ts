@@ -1,0 +1,10 @@
+export { About } from './About';
+export { Admin } from './Admin';
+export { Cabinet } from './Cabinet';
+export { Catalog } from './Catalog';
+export { Help } from './Help';
+export { Home } from './Home';
+export { Login } from './Login';
+export { NotFound } from './NotFound';
+export { PetPage } from './PetPage';
+export { Register } from './Register';

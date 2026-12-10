@@ -11,6 +11,10 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   }
   try {
     req.user = verifyAccessToken(token);
+    if (req.user.status !== 'ACTIVE') {
+      next(unauthorized('Пользователь заблокирован или удалён'));
+      return;
+    }
     next();
   } catch {
     next(unauthorized('Недействительный или истёкший токен'));

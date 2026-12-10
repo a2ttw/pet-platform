@@ -8,7 +8,7 @@
 cp .env.example .env
 npm run setup
 npm run db:up
-npm run migrate
+npm run db:init
 npm run dev:server   # http://localhost:4000/api/v1
 npm run dev:client   # http://localhost:3002 (3000 занят Grafana из devops-course)
 ```
@@ -22,7 +22,7 @@ npm run dev:client   # http://localhost:3002 (3000 занят Grafana из devop
 3. pgAdmin строит связи по FOREIGN KEY; все FK объявлены в `server/src/db/migrations/001_init.sql`.
 4. Сохранить диаграмму (Save As) или скачать изображение (Download image).
 
-Опционально контейнер pgAdmin: `npm run db:tools` → `http://localhost:5051` (логин `admin@example.com`, пароль `admin`). В контейнере нужно добавить сервер: Host `db`, Port `5432`, пользователь `postgres`, пароль `postgres` (внутри Docker-сети), либо подключиться локальным pgAdmin к `localhost:5434`.
+Опционально контейнеры профиля `tools`: `npm run db:tools` поднимает pgAdmin (`http://localhost:5051`, логин `admin@example.com` / `admin`) и Mailpit (`http://localhost:8025`, SMTP `localhost:1025`). В pgAdmin добавить сервер: Host `db`, Port `5432`, пользователь `postgres`, пароль `postgres`; либо подключиться локальным pgAdmin к `localhost:5434`. Письма подтверждения и восстановления ловятся в Mailpit; если SMTP недоступен, ссылка сохраняется в `server/dev-emails/`.
 
 ## API
 

@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pool } from './pool';
-import { seed } from './seed';
 
 const migrationsDir = path.join(__dirname, 'migrations');
+const LOCK_KEY = 74_232_114; // hashtext('pet_platform_migrate')
 
 export async function migrate(): Promise<void> {
   const client = await pool.connect();
   try {
+    await client.query('SELECT pg_advisory_lock($1)', [LOCK_KEY]);
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -31,9 +32,12 @@ export async function migrate(): Promise<void> {
         throw error;
       }
     }
-    await seed();
   } finally {
-    client.release();
+    try {
+      await client.query('SELECT pg_advisory_unlock($1)', [LOCK_KEY]);
+    } finally {
+      client.release();
+    }
   }
 }
 

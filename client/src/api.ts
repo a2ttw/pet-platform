@@ -100,6 +100,10 @@ export interface CatalogPage {
   total: number;
   page: number;
   limit: number;
+  pages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+  nextCursor: { publishedAt: string; id: string } | null;
 }
 export interface PublicPet {
   id: string;
@@ -110,6 +114,7 @@ export interface PublicPet {
   document_status: string;
   photo_status: string;
   moderation_status: string;
+  checked_at: string | null;
   photos: Array<{ id: string }>;
   documents: Array<{ doc_type: string; status: string }>;
 }

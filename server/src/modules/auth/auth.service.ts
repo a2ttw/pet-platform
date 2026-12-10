@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import nodemailer from 'nodemailer';
 import { config } from '../../config/env';
 import { badRequest, conflict, unauthorized } from '../../common/errors';
 import { hashPassword, hashToken, randomToken, signAccessToken, verifyPassword } from '../../common/security';
@@ -20,13 +21,34 @@ const USER_SELECT = `
   FROM "user" u JOIN role r ON r.id = u.role_id
 `;
 
-function devEmail(kind: string, email: string, token: string): void {
-  const dir = path.resolve(process.cwd(), 'dev-emails');
-  fs.mkdirSync(dir, { recursive: true });
+const transporter = nodemailer.createTransport({
+  host: config.smtpHost,
+  port: config.smtpPort,
+  secure: false,
+});
+
+const SUBJECTS: Record<string, string> = {
+  'verify-email': 'Подтверждение email — Питомец',
+  'reset-password': 'Восстановление пароля — Питомец',
+};
+
+/** В dev письма ловит Mailpit; если SMTP недоступен — ссылка падает в dev-emails/. */
+async function deliverEmail(kind: string, email: string, token: string): Promise<void> {
   const link = `${config.webBaseUrl}/?${kind}=${token}`;
-  const file = path.join(dir, `${kind}-${token}.txt`);
-  fs.writeFileSync(file, `${kind} for ${email}\n${link}\n`, 'utf8');
-  console.log(`[dev email] ${kind} for ${email}: ${link}`);
+  try {
+    await transporter.sendMail({
+      from: config.smtpFrom,
+      to: email,
+      subject: SUBJECTS[kind] || 'Питомец',
+      text: `Перейдите по ссылке: ${link}\nСсылка действительна ограниченное время.`,
+    });
+    console.log(`[mail] ${kind} -> ${email} (${link})`);
+  } catch (error) {
+    const dir = path.resolve(process.cwd(), 'dev-emails');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${kind}-${token}.txt`), `${kind} for ${email}\n${link}\n`, 'utf8');
+    console.warn(`[mail fallback] SMTP недоступен: ${(error as Error).message}; ссылка в dev-emails/`);
+  }
 }
 
 async function issueToken(userId: string, kind: string, ttlHours: number, email: string): Promise<void> {
@@ -36,20 +58,27 @@ async function issueToken(userId: string, kind: string, ttlHours: number, email:
     `INSERT INTO token (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
     [userId, hashToken(token), expiresAt],
   );
-  devEmail(kind, email, token);
+  await deliverEmail(kind, email, token);
 }
 
-async function consumeToken(token: string, userId?: string): Promise<{ user_id: string }> {
+async function consumeToken(token: string): Promise<{ user_id: string }> {
   const result = await pool.query<{ user_id: string }>(
-    `SELECT user_id FROM token
+    `UPDATE token SET used_at = now()
       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
-      ${userId ? 'AND user_id = $2' : ''}
-      LIMIT 1`,
-    userId ? [hashToken(token), userId] : [hashToken(token)],
+      RETURNING user_id`,
+    [hashToken(token)],
   );
   if (!result.rowCount) throw badRequest('Ссылка недействительна или истекла');
-  await pool.query('UPDATE token SET used_at = now() WHERE token_hash = $1', [hashToken(token)]);
   return result.rows[0];
+}
+
+async function assertActive(userId: string, status: string): Promise<void> {
+  if (status !== 'ACTIVE') throw unauthorized('Пользователь заблокирован или удалён');
+  const ban = await pool.query(
+    'SELECT 1 FROM blacklist WHERE user_id = $1 AND unblocked_at IS NULL LIMIT 1',
+    [userId],
+  );
+  if (ban.rowCount) throw unauthorized('Пользователь заблокирован');
 }
 
 export async function register(email: string, password: string, name: string, consent: boolean) {
@@ -59,11 +88,17 @@ export async function register(email: string, password: string, name: string, co
 
   const role = await pool.query<{ id: string }>("SELECT id FROM role WHERE name = 'USER'");
   const passwordHash = await hashPassword(password);
-  const created = await pool.query<{ id: string }>(
-    `INSERT INTO "user" (email, role_id, password_hash, name, consent_pd_at)
-     VALUES ($1, $2, $3, $4, now()) RETURNING id`,
-    [email.toLowerCase(), role.rows[0].id, passwordHash, name],
-  );
+  let created;
+  try {
+    created = await pool.query<{ id: string }>(
+      `INSERT INTO "user" (email, role_id, password_hash, name, consent_pd_at)
+       VALUES ($1, $2, $3, $4, now()) RETURNING id`,
+      [email.toLowerCase(), role.rows[0].id, passwordHash, name],
+    );
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') throw conflict('Пользователь с таким email уже существует');
+    throw error;
+  }
   await issueToken(created.rows[0].id, 'verify-email', 24, email);
   return { id: created.rows[0].id, email: email.toLowerCase() };
 }
@@ -82,7 +117,7 @@ export async function login(email: string, password: string, ip?: string, userAg
   if (!user || !(await verifyPassword(password, user.password_hash))) {
     throw unauthorized('Неверный email или пароль');
   }
-  if (user.status === 'BLOCKED') throw unauthorized('Пользователь заблокирован');
+  await assertActive(user.id, user.status);
   if (!user.email_confirmed_at) throw unauthorized('Email не подтверждён');
 
   const refreshToken = randomToken();
@@ -107,7 +142,8 @@ export async function refresh(refreshToken: string) {
   );
   if (!result.rowCount) throw unauthorized('Сессия недействительна или истекла');
   const user = await pool.query<UserRow>(`${USER_SELECT} WHERE u.id = $1`, [result.rows[0].user_id]);
-  if (!user.rowCount || user.rows[0].status === 'BLOCKED') throw unauthorized();
+  if (!user.rowCount) throw unauthorized();
+  await assertActive(user.rows[0].id, user.rows[0].status);
   return {
     accessToken: signAccessToken({
       sub: user.rows[0].id,
