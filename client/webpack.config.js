@@ -22,10 +22,10 @@ module.exports = (_env, argv) => ({
   },
   plugins: [new HtmlWebpackPlugin({ template: './public/index.html' })],
   devServer: {
-    port: 3000,
+    port: 3002,
     historyApiFallback: true,
-    proxy: {
-      '/api': 'http://localhost:4000',
-    },
+    proxy: [
+      { context: ['/api', '/health'], target: 'http://localhost:4000' },
+    ],
   },
 });

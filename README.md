@@ -10,7 +10,7 @@ npm run setup
 npm run db:up
 npm run migrate
 npm run dev:server   # http://localhost:4000/api/v1
-npm run dev:client   # http://localhost:3000
+npm run dev:client   # http://localhost:3002 (3000 занят Grafana из devops-course)
 ```
 
 Локальный `postgres` уже занимает порт 5432, поэтому контейнер пробрасывает БД на хост **5434**.
