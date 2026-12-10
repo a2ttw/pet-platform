@@ -39,7 +39,11 @@ npm run dev:client   # http://localhost:3002 (3000 занят Grafana из devop
 - `GET /api/v1/catalog/:id` — публичная анкета
 - `POST /api/v1/files/upload` (multipart: `kind=photo|document`, `file=...`)
 - `GET /api/v1/moderation/queue`, `PATCH /api/v1/moderation/listings/:id`, `PATCH /api/v1/moderation/pets/:id/verification`
-- `POST /api/v1/complaints`, `GET /api/v1/complaints` (администратор)
+- `POST /api/v1/complaints`, `GET /api/v1/complaints` (администратор), `PATCH /api/v1/complaints/:id` (решение администратора)
+- `GET|POST /api/v1/dialogs`, `GET|POST /api/v1/dialogs/:id/messages`, `PATCH /api/v1/dialogs/:id/read`
+- `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:id/read`, `PATCH /api/v1/notifications/read-all`
+- `GET /api/v1/dictionaries` (публично); `GET|POST|PATCH|DELETE /api/v1/admin/dictionaries/:type` (админ)
+- `GET /api/v1/admin/users`, `GET /api/v1/admin/audit`; `PATCH /api/v1/moderation/users/:id/block|unblock`
 
 ## Тесты
 

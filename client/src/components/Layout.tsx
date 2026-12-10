@@ -18,6 +18,8 @@ export function Layout({ children }: { children: ReactNode }) {
           <Link to="/"><span className="brand">Питомец</span></Link>
           <nav className="nav" aria-label="Основная навигация">
             <Link to="/catalog">Каталог</Link>
+            {loggedIn && <Link to="/messages">Сообщения</Link>}
+            {loggedIn && <Link to="/notifications">Уведомления</Link>}
             {loggedIn ? <Link to="/cabinet">Кабинет</Link> : <Link to="/login">Вход</Link>}
             {!loggedIn && <Link to="/register">Регистрация</Link>}
             <Link to="/help">Помощь</Link>

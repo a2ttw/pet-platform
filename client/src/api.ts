@@ -27,7 +27,9 @@ export const auth = {
 
 export async function api<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(options.headers);
-  if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   if (session) headers.set('Authorization', `Bearer ${session.accessToken}`);
 
   const response = await fetch(`${BASE}${path}`, { ...options, headers });
@@ -71,6 +73,50 @@ export const endpoints = {
   queue: () => api<Listing[]>('/moderation/queue'),
   moderate: (id: string, decision: string, reason?: string) =>
     api(`/moderation/listings/${id}`, { method: 'PATCH', body: JSON.stringify({ decision, reason }) }),
+  resetPassword: (token: string, password: string) =>
+    api('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, password }) }),
+
+  dictionaries: () => api<Dictionaries>('/dictionaries'),
+  uploadFile: (kind: 'photo' | 'document', file: File, extra: Record<string, string> = {}) => {
+    const form = new FormData();
+    form.append('kind', kind);
+    form.append('file', file);
+    Object.entries(extra).forEach(([key, value]) => form.append(key, value));
+    return api<UploadedFile>('/files/upload', { method: 'POST', body: form });
+  },
+  publishPet: (petId: string) => api(`/pets/${petId}/publish`, { method: 'POST' }),
+  addPhoto: (petId: string, fileId: string, sortOrder: number, isMain = false) =>
+    api(`/pets/${petId}/photos`, { method: 'POST', body: JSON.stringify({ fileId, sortOrder, isMain }) }),
+  addDocument: (petId: string, data: { fileId: string; docTypeId: string; docNumber: string; issuedAt?: string; organization?: string }) =>
+    api(`/pets/${petId}/documents`, { method: 'POST', body: JSON.stringify(data) }),
+  setVerification: (petId: string, flags: Record<string, string>) =>
+    api(`/moderation/pets/${petId}/verification`, { method: 'PATCH', body: JSON.stringify(flags) }),
+
+  dialogs: () => api<Dialog[]>('/dialogs'),
+  createDialog: (participantId: string) =>
+    api<{ id: string }>('/dialogs', { method: 'POST', body: JSON.stringify({ participantId }) }),
+  messages: (dialogId: string) => api<ChatMessage[]>(`/dialogs/${dialogId}/messages`),
+  sendMessage: (dialogId: string, text: string) =>
+    api(`/dialogs/${dialogId}/messages`, { method: 'POST', body: JSON.stringify({ text }) }),
+  markDialogRead: (dialogId: string) => api(`/dialogs/${dialogId}/read`, { method: 'PATCH' }),
+
+  notifications: (unreadOnly = false) => api<Notification[]>(`/notifications?unreadOnly=${unreadOnly}`),
+  readNotification: (id: string) => api(`/notifications/${id}/read`, { method: 'PATCH' }),
+  readAllNotifications: () => api('/notifications/read-all', { method: 'PATCH' }),
+
+  complaints: () => api<Complaint[]>('/complaints'),
+  resolveComplaint: (id: string, data: { decision: string; action: string; resolution: string }) =>
+    api(`/complaints/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  adminUsers: () => api<AdminUser[]>('/admin/users'),
+  adminAudit: () => api<AuditEntry[]>('/admin/audit'),
+  adminDictionary: (type: string) => api<DictionaryItem[]>(`/admin/dictionaries/${type}`),
+  createDictionaryItem: (type: string, data: { name: string; speciesId?: string }) =>
+    api(`/admin/dictionaries/${type}`, { method: 'POST', body: JSON.stringify(data) }),
+  deleteDictionaryItem: (type: string, id: string) =>
+    api(`/admin/dictionaries/${type}/${id}`, { method: 'DELETE' }),
+  blockUser: (id: string, reason: string) =>
+    api(`/moderation/users/${id}/block`, { method: 'PATCH', body: JSON.stringify({ reason }) }),
+  unblockUser: (id: string) => api(`/moderation/users/${id}/unblock`, { method: 'PATCH' }),
 };
 
 export interface Pet {
@@ -125,4 +171,74 @@ export interface Listing {
   created_at: string;
   pet_name: string;
   owner: string;
+}
+export interface DictionaryItem {
+  id: string;
+  name: string;
+  species_id?: string;
+  species?: string;
+  value?: string;
+  label?: string;
+}
+export interface Dictionaries {
+  species: DictionaryItem[];
+  breeds: DictionaryItem[];
+  regions: DictionaryItem[];
+  documentTypes: DictionaryItem[];
+  complaintReasons: DictionaryItem[];
+}
+export interface UploadedFile { id: string; originalName: string; mimeType: string; sizeBytes: number; url: string }
+export interface Dialog {
+  id: string;
+  created_at: string;
+  last_message_at: string | null;
+  interlocutor: string;
+  last_message: string | null;
+  unread: number;
+}
+export interface ChatMessage {
+  id: string;
+  text: string;
+  sent_at: string;
+  read_at: string | null;
+  sender_id: string;
+  sender: string;
+}
+export interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  text: string;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+}
+export interface Complaint {
+  id: string;
+  reason: string;
+  target_type: string;
+  target_id: string;
+  text: string;
+  status: string;
+  resolution: string | null;
+  created_at: string;
+  complainant: string;
+}
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  status: string;
+  role: string;
+  created_at: string;
+  blocked: boolean;
+}
+export interface AuditEntry {
+  id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  details: unknown;
+  created_at: string;
+  user: string;
 }

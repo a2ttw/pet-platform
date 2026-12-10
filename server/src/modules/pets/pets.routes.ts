@@ -4,7 +4,8 @@ import { requireAuth, requireAdmin } from '../../middleware/auth';
 import { requirePetOwnerOrAdmin } from '../../middleware/owner';
 import { asyncRoute } from '../../middleware/async';
 import { pool } from '../../db/pool';
-import { forbidden, notFound } from '../../common/errors';
+import { badRequest, conflict, forbidden, notFound } from '../../common/errors';
+import { COMPLAINT_REASONS } from '../../common/constants';
 import * as service from './pets.service';
 
 export const petsRouter = Router();
@@ -272,7 +273,7 @@ complaintsRouter.post(
   '/',
   asyncRoute(async (req, res) => {
     const input = z.object({
-      reason: z.enum(['INACCURATE_DATA', 'FAKE_DOCUMENT', 'PHOTO_MISMATCH', 'OFFENSIVE_CONTENT', 'SPAM', 'OTHER']),
+      reason: z.enum(COMPLAINT_REASONS),
       targetType: z.enum(['LISTING', 'COMMENT', 'USER']),
       targetId: z.string().uuid(),
       text: z.string().min(1),
@@ -283,6 +284,75 @@ complaintsRouter.post(
       [req.user!.sub, input.reason, input.targetType, input.targetId, input.text],
     );
     res.status(201).json({ id: created.rows[0].id });
+  }),
+);
+
+complaintsRouter.patch(
+  '/:id',
+  requireAdmin,
+  asyncRoute(async (req, res) => {
+    const id = z.string().uuid().parse(req.params.id);
+    const input = z.object({
+      decision: z.enum(['RESOLVED', 'REJECTED']),
+      action: z.enum(['NONE', 'HIDE_LISTING', 'HIDE_COMMENT', 'BLOCK_USER']).default('NONE'),
+      resolution: z.string().trim().min(1).max(1000),
+    }).parse(req.body);
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const complaint = await client.query<{
+        complainant_id: string;
+        target_type: string;
+        target_id: string;
+        status: string;
+      }>('SELECT complainant_id, target_type, target_id, status FROM complaint WHERE id = $1 FOR UPDATE', [id]);
+      if (!complaint.rowCount) throw notFound('Жалоба не найдена');
+      if (!['NEW', 'IN_REVIEW'].includes(complaint.rows[0].status)) throw conflict('Жалоба уже обработана');
+
+      const row = complaint.rows[0];
+      const expected: Record<string, string> = {
+        HIDE_LISTING: 'LISTING', HIDE_COMMENT: 'COMMENT', BLOCK_USER: 'USER',
+      };
+      if (input.action !== 'NONE' && expected[input.action] !== row.target_type) {
+        throw badRequest('Действие не соответствует типу цели жалобы');
+      }
+      if (input.action === 'HIDE_LISTING') {
+        await client.query(`UPDATE listing SET status = 'ARCHIVED', updated_at = now() WHERE id = $1`, [row.target_id]);
+      } else if (input.action === 'HIDE_COMMENT') {
+        await client.query(`UPDATE comment SET status = 'HIDDEN' WHERE id = $1`, [row.target_id]);
+      } else if (input.action === 'BLOCK_USER') {
+        await client.query(
+          `INSERT INTO blacklist (user_id, admin_id, reason) VALUES ($1, $2, $3)
+           ON CONFLICT (user_id) WHERE unblocked_at IS NULL DO NOTHING`,
+          [row.target_id, req.user!.sub, input.resolution],
+        );
+        await client.query(`UPDATE "user" SET status = 'BLOCKED' WHERE id = $1`, [row.target_id]);
+        await client.query('DELETE FROM session WHERE user_id = $1', [row.target_id]);
+      }
+
+      await client.query(
+        `UPDATE complaint SET status = $2, resolved_by = $3, resolved_at = now(), resolution = $4 WHERE id = $1`,
+        [id, input.decision, req.user!.sub, input.resolution],
+      );
+      await client.query(
+        `INSERT INTO audit (user_id, action, entity_type, entity_id, details)
+         VALUES ($1, 'COMPLAINT_RESOLVED', 'COMPLAINT', $2, $3::jsonb)`,
+        [req.user!.sub, id, JSON.stringify({ decision: input.decision, action: input.action, resolution: input.resolution })],
+      );
+      await client.query(
+        `INSERT INTO notification (user_id, type, title, text, link)
+         VALUES ($1, 'COMPLAINT_RESOLVED', 'Жалоба рассмотрена', $2, $3)`,
+        [row.complainant_id, input.resolution, `/complaints/${id}`],
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    res.json({ message: 'Решение по жалобе сохранено' });
   }),
 );
 

@@ -7,6 +7,10 @@ import { authRouter } from './modules/auth/auth.routes';
 import { complaintsRouter, moderationRouter, petsRouter } from './modules/pets/pets.routes';
 import { filesRouter } from './modules/files/files.routes';
 import { catalogRouter } from './modules/catalog/catalog.routes';
+import { messagesRouter } from './modules/messages/messages.routes';
+import { notificationsRouter } from './modules/notifications/notifications.routes';
+import { adminRouter } from './modules/admin/admin.routes';
+import { dictionariesRouter } from './modules/admin/dictionaries.routes';
 import { pool } from './db/pool';
 
 export function createApp() {
@@ -42,6 +46,10 @@ export function createApp() {
   v1.use('/files', filesRouter);
   v1.use('/moderation', moderationRouter);
   v1.use('/complaints', complaintsRouter);
+  v1.use('/dialogs', messagesRouter);
+  v1.use('/notifications', notificationsRouter);
+  v1.use('/dictionaries', dictionariesRouter);
+  v1.use('/admin', adminRouter);
   app.use('/api/v1', v1);
 
   app.use(notFoundHandler);
