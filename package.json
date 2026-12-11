@@ -11,6 +11,7 @@
     "migrate": "npm --prefix server run migrate",
     "seed": "npm --prefix server run seed",
     "db:init": "npm --prefix server run migrate && npm --prefix server run seed",
+    "erd": "npm --prefix server run erd && python scripts/render_erd.py",
     "test": "npm --prefix server test",
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
     "db:up": "docker-compose up -d db",

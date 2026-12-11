@@ -1,0 +1,1642 @@
+{
+  "database": "postgres://***@localhost:5434/pet_platform",
+  "generatedAt": "2026-12-10T18:51:55.247Z",
+  "tableCount": 23,
+  "tables": [
+    {
+      "name": "audit",
+      "columns": [
+        {
+          "table_name": "audit",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "audit",
+          "column_name": "user_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "audit",
+          "column_name": "action",
+          "data_type": "character varying(50)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "audit",
+          "column_name": "entity_type",
+          "data_type": "character varying(50)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "audit",
+          "column_name": "entity_id",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "audit",
+          "column_name": "details",
+          "data_type": "jsonb",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "audit",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "blacklist",
+      "columns": [
+        {
+          "table_name": "blacklist",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "blacklist",
+          "column_name": "user_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "blacklist",
+          "column_name": "admin_id",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "blacklist",
+          "column_name": "reason",
+          "data_type": "text",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "blacklist",
+          "column_name": "blocked_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "blacklist",
+          "column_name": "unblocked_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "breed",
+      "columns": [
+        {
+          "table_name": "breed",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "breed",
+          "column_name": "species_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "breed",
+          "column_name": "name",
+          "data_type": "character varying(120)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        }
+      ]
+    },
+    {
+      "name": "comment",
+      "columns": [
+        {
+          "table_name": "comment",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "comment",
+          "column_name": "listing_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "comment",
+          "column_name": "author_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "comment",
+          "column_name": "text",
+          "data_type": "text",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "comment",
+          "column_name": "status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "comment",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "complaint",
+      "columns": [
+        {
+          "table_name": "complaint",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "complainant_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "resolved_by",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "reason",
+          "data_type": "character varying(200)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "target_type",
+          "data_type": "character varying(30)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "target_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "text",
+          "data_type": "text",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "resolved_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "complaint",
+          "column_name": "resolution",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "dialog",
+      "columns": [
+        {
+          "table_name": "dialog",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "dialog",
+          "column_name": "initiator_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "dialog",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "dialog",
+          "column_name": "last_message_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "doctype",
+      "columns": [
+        {
+          "table_name": "doctype",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "doctype",
+          "column_name": "name",
+          "data_type": "character varying(120)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        }
+      ]
+    },
+    {
+      "name": "file",
+      "columns": [
+        {
+          "table_name": "file",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "file",
+          "column_name": "storage_path",
+          "data_type": "character varying(500)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "file",
+          "column_name": "uploaded_by",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "file",
+          "column_name": "original_name",
+          "data_type": "character varying(255)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "file",
+          "column_name": "mime_type",
+          "data_type": "character varying(100)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "file",
+          "column_name": "size_bytes",
+          "data_type": "bigint",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "file",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "listing",
+      "columns": [
+        {
+          "table_name": "listing",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "pet_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "listing",
+          "column_name": "moderated_by",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "title",
+          "data_type": "character varying(200)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "description",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "published_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "moderated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "rejection_reason",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "listing",
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "message",
+      "columns": [
+        {
+          "table_name": "message",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "message",
+          "column_name": "dialog_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "message",
+          "column_name": "sender_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "message",
+          "column_name": "text",
+          "data_type": "text",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "message",
+          "column_name": "sent_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "message",
+          "column_name": "read_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "notification",
+      "columns": [
+        {
+          "table_name": "notification",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "notification",
+          "column_name": "user_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "notification",
+          "column_name": "type",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "notification",
+          "column_name": "title",
+          "data_type": "character varying(200)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "notification",
+          "column_name": "text",
+          "data_type": "text",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "notification",
+          "column_name": "link",
+          "data_type": "character varying(500)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "notification",
+          "column_name": "is_read",
+          "data_type": "boolean",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "notification",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "participant",
+      "columns": [
+        {
+          "table_name": "participant",
+          "column_name": "dialog_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "participant",
+          "column_name": "user_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "participant",
+          "column_name": "joined_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "participant",
+          "column_name": "last_read_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "pet",
+      "columns": [
+        {
+          "table_name": "pet",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "owner_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "breed_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "region_id",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "verification_id",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "pet",
+          "column_name": "name",
+          "data_type": "character varying(120)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "sex",
+          "data_type": "character varying(10)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "birth_date",
+          "data_type": "date",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "weight_kg",
+          "data_type": "numeric(5,2)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "size_category",
+          "data_type": "character varying(20)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "height_cm",
+          "data_type": "integer",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "body_length_cm",
+          "data_type": "integer",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "coat_type",
+          "data_type": "character varying(40)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "color",
+          "data_type": "character varying(60)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "is_vaccinated",
+          "data_type": "boolean",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "is_sterilized",
+          "data_type": "boolean",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "is_trained",
+          "data_type": "boolean",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "description",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "photos",
+      "columns": [
+        {
+          "table_name": "photos",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "photos",
+          "column_name": "pet_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "photos",
+          "column_name": "file_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "photos",
+          "column_name": "sort_order",
+          "data_type": "integer",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "photos",
+          "column_name": "is_main",
+          "data_type": "boolean",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "photos",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "region",
+      "columns": [
+        {
+          "table_name": "region",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "region",
+          "column_name": "name",
+          "data_type": "character varying(120)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        }
+      ]
+    },
+    {
+      "name": "role",
+      "columns": [
+        {
+          "table_name": "role",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "role",
+          "column_name": "name",
+          "data_type": "character varying(40)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "role",
+          "column_name": "description",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "session",
+      "columns": [
+        {
+          "table_name": "session",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "session",
+          "column_name": "user_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "session",
+          "column_name": "token_hash",
+          "data_type": "character varying(255)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "session",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "session",
+          "column_name": "expires_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "session",
+          "column_name": "ip_address",
+          "data_type": "inet",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "session",
+          "column_name": "user_agent",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "species",
+      "columns": [
+        {
+          "table_name": "species",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "species",
+          "column_name": "name",
+          "data_type": "character varying(120)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        }
+      ]
+    },
+    {
+      "name": "token",
+      "columns": [
+        {
+          "table_name": "token",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "token",
+          "column_name": "user_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "token",
+          "column_name": "token_hash",
+          "data_type": "character varying(255)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "token",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "token",
+          "column_name": "expires_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "token",
+          "column_name": "used_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "user",
+      "columns": [
+        {
+          "table_name": "user",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "email",
+          "data_type": "character varying(255)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "user",
+          "column_name": "role_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "region_id",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "password_hash",
+          "data_type": "character varying(255)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "name",
+          "data_type": "character varying(120)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "phone",
+          "data_type": "character varying(30)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "about",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "email_confirmed_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "consent_pd_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "user",
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "useraction",
+      "columns": [
+        {
+          "table_name": "useraction",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "useraction",
+          "column_name": "user_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "useraction",
+          "column_name": "role_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "useraction",
+          "column_name": "target_type",
+          "data_type": "character varying(30)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "useraction",
+          "column_name": "target_id",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "useraction",
+          "column_name": "action",
+          "data_type": "character varying(40)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "useraction",
+          "column_name": "allowed",
+          "data_type": "boolean",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "useraction",
+          "column_name": "reason",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "useraction",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "verification",
+      "columns": [
+        {
+          "table_name": "verification",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "document_status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "photo_status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "moderation_status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "comment_status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "vaccination_status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "sterilization_status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "training_status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "checked_by",
+          "data_type": "uuid",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "checked_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "verification",
+          "column_name": "updated_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    },
+    {
+      "name": "vetdoc",
+      "columns": [
+        {
+          "table_name": "vetdoc",
+          "column_name": "id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": true,
+          "is_unique": false
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "pet_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "file_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": true
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "doc_type_id",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "doc_number",
+          "data_type": "character varying(100)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "issued_at",
+          "data_type": "date",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "organization",
+          "data_type": "character varying(255)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "status",
+          "data_type": "character varying(20)",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "comment",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "vetdoc",
+          "column_name": "created_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        }
+      ]
+    }
+  ],
+  "foreignKeys": [
+    {
+      "source_table": "audit",
+      "source_column": "user_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "blacklist",
+      "source_column": "admin_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "blacklist",
+      "source_column": "user_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "breed",
+      "source_column": "species_id",
+      "target_table": "species",
+      "target_column": "id"
+    },
+    {
+      "source_table": "comment",
+      "source_column": "author_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "comment",
+      "source_column": "listing_id",
+      "target_table": "listing",
+      "target_column": "id"
+    },
+    {
+      "source_table": "complaint",
+      "source_column": "complainant_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "complaint",
+      "source_column": "resolved_by",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "dialog",
+      "source_column": "initiator_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "file",
+      "source_column": "uploaded_by",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "listing",
+      "source_column": "moderated_by",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "listing",
+      "source_column": "pet_id",
+      "target_table": "pet",
+      "target_column": "id"
+    },
+    {
+      "source_table": "message",
+      "source_column": "dialog_id",
+      "target_table": "dialog",
+      "target_column": "id"
+    },
+    {
+      "source_table": "message",
+      "source_column": "sender_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "notification",
+      "source_column": "user_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "participant",
+      "source_column": "dialog_id",
+      "target_table": "dialog",
+      "target_column": "id"
+    },
+    {
+      "source_table": "participant",
+      "source_column": "user_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "pet",
+      "source_column": "breed_id",
+      "target_table": "breed",
+      "target_column": "id"
+    },
+    {
+      "source_table": "pet",
+      "source_column": "owner_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "pet",
+      "source_column": "region_id",
+      "target_table": "region",
+      "target_column": "id"
+    },
+    {
+      "source_table": "pet",
+      "source_column": "verification_id",
+      "target_table": "verification",
+      "target_column": "id"
+    },
+    {
+      "source_table": "photos",
+      "source_column": "file_id",
+      "target_table": "file",
+      "target_column": "id"
+    },
+    {
+      "source_table": "photos",
+      "source_column": "pet_id",
+      "target_table": "pet",
+      "target_column": "id"
+    },
+    {
+      "source_table": "session",
+      "source_column": "user_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "token",
+      "source_column": "user_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "user",
+      "source_column": "region_id",
+      "target_table": "region",
+      "target_column": "id"
+    },
+    {
+      "source_table": "user",
+      "source_column": "role_id",
+      "target_table": "role",
+      "target_column": "id"
+    },
+    {
+      "source_table": "useraction",
+      "source_column": "role_id",
+      "target_table": "role",
+      "target_column": "id"
+    },
+    {
+      "source_table": "useraction",
+      "source_column": "user_id",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "verification",
+      "source_column": "checked_by",
+      "target_table": "user",
+      "target_column": "id"
+    },
+    {
+      "source_table": "vetdoc",
+      "source_column": "doc_type_id",
+      "target_table": "doctype",
+      "target_column": "id"
+    },
+    {
+      "source_table": "vetdoc",
+      "source_column": "file_id",
+      "target_table": "file",
+      "target_column": "id"
+    },
+    {
+      "source_table": "vetdoc",
+      "source_column": "pet_id",
+      "target_table": "pet",
+      "target_column": "id"
+    }
+  ]
+}

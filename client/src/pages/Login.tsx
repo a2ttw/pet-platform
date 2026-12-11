@@ -19,8 +19,8 @@ export function Login() {
         endpoints.login(email, password)
           .then((result) => {
             auth.set({ accessToken: result.accessToken, refreshToken: result.refreshToken });
-            document.dispatchEvent(new Event('app:navigate'));
             history.pushState(null, '', '/cabinet');
+            document.dispatchEvent(new Event('app:navigate'));
             window.scrollTo(0, 0);
           })
           .catch((e: Error) => setError(e.message));

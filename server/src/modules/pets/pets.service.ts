@@ -173,8 +173,8 @@ export async function setVerification(petId: string, flags: VerificationFlags, a
   try {
     await client.query('BEGIN');
     const result = await client.query<{ id: string }>(
-      `UPDATE verification SET ${sets.join(', ')}, checked_by = $${values.length - 1}, checked_at = now()
-         FROM pet WHERE pet.verification_id = verification.id AND pet.id = $${values.length}
+      `UPDATE verification SET ${sets.join(', ')}, checked_by = $${values.length - 1}::uuid, checked_at = now()
+         FROM pet WHERE pet.verification_id = verification.id AND pet.id = $${values.length}::uuid
        RETURNING verification.id`,
       values,
     );
@@ -186,8 +186,8 @@ export async function setVerification(petId: string, flags: VerificationFlags, a
     );
     await client.query(
       `INSERT INTO notification (user_id, type, title, text, link)
-       SELECT owner_id, 'MODERATION', 'Статусы питомца обновлены', 'Администратор проверил сведения о питомце', '/pet/' || $1
-         FROM pet WHERE id = $1`,
+       SELECT owner_id, 'MODERATION', 'Статусы питомца обновлены', 'Администратор проверил сведения о питомце', '/pet/' || $1::text
+         FROM pet WHERE id = $1::uuid`,
       [petId],
     );
     await client.query('COMMIT');

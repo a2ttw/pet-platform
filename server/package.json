@@ -11,7 +11,9 @@
     "seed": "tsx src/db/seed.ts",
     "test": "vitest run",
     "lint": "eslint src",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:load": "tsx scripts/load-test.ts",
+    "erd": "tsx scripts/export-schema.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
