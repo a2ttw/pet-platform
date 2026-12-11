@@ -10,9 +10,9 @@
 ## Запуск
 
 ```powershell
-cd "C:\Users\lexii\OneDrive\Рабочий стол\opencode_rabochaya\pet-platform"
+cd "...\pet-platform"
 cp .env.example .env                       # уже создан
-& "C:\Program Files\Docker\Docker\resources\bin\docker-compose.exe" --profile tools up -d
+& "...\Docker\Docker\resources\bin\docker-compose.exe" --profile tools up -d
 npm run db:init                            # миграции + справочники (при первом запуске)
 npm run dev:server                         # API: http://localhost:4000/api/v1
 npm run dev:client                         # сайт: http://localhost:3002
