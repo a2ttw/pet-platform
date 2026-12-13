@@ -25,7 +25,16 @@ const petSchema = z.object({
   isVaccinated: z.boolean().optional(),
   isSterilized: z.boolean().optional(),
   isTrained: z.boolean().optional(),
-  description: z.string().optional(),
+  description: z.string().max(5000).optional(),
+  microchipNumber: z.string().trim().max(50).optional(),
+  pedigreeNumber: z.string().trim().max(100).optional(),
+  title: z.string().trim().max(120).optional(),
+  awards: z.string().max(2000).optional(),
+  healthNotes: z.string().max(2000).optional(),
+  temperament: z.string().trim().max(100).optional(),
+  breedingStatus: z.enum(['NONE', 'FOR_BREEDING', 'NOT_FOR_BREEDING']).optional(),
+  birthPlace: z.string().trim().max(120).optional(),
+  breederName: z.string().trim().max(120).optional(),
 });
 
 petsRouter.use(requireAuth);

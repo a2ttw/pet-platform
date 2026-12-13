@@ -22,7 +22,7 @@ export const config = {
   jwtSecret: required('JWT_SECRET', 'dev-secret-change-me'),
   accessTtl: required('JWT_ACCESS_TTL', '15m'),
   refreshTtl: required('JWT_REFRESH_TTL', '7d'),
-  webBaseUrl: required('WEB_BASE_URL', 'http://localhost:3000'),
+  webBaseUrl: required('WEB_BASE_URL', 'http://localhost:3002'),
   uploadDir: path.resolve(process.cwd(), required('UPLOAD_DIR', './uploads')),
   smtpHost: required('SMTP_HOST', 'localhost'),
   smtpPort: Number(required('SMTP_PORT', '1025')),

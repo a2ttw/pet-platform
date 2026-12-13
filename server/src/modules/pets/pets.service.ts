@@ -17,12 +17,23 @@ export interface PetInput {
   isSterilized?: boolean;
   isTrained?: boolean;
   description?: string;
+  microchipNumber?: string;
+  pedigreeNumber?: string;
+  title?: string;
+  awards?: string;
+  healthNotes?: string;
+  temperament?: string;
+  breedingStatus?: 'NONE' | 'FOR_BREEDING' | 'NOT_FOR_BREEDING';
+  birthPlace?: string;
+  breederName?: string;
 }
 
 const PET_SELECT = `
   SELECT p.id, p.name, p.sex, p.birth_date, p.weight_kg, p.size_category, p.height_cm,
          p.body_length_cm, p.coat_type, p.color, p.is_vaccinated, p.is_sterilized,
-         p.is_trained, p.description, p.created_at, p.updated_at,
+         p.is_trained, p.description, p.microchip_number, p.pedigree_number, p.title,
+         p.awards, p.health_notes, p.temperament, p.breeding_status, p.birth_place,
+         p.breeder_name, p.created_at, p.updated_at,
          b.name AS breed, s.name AS species, rg.name AS region,
          v.document_status, v.photo_status, v.moderation_status, v.comment_status,
          v.vaccination_status, v.sterilization_status, v.training_status,
@@ -56,14 +67,19 @@ export async function createPet(userId: string, input: PetInput) {
       `INSERT INTO pet (
         owner_id, breed_id, region_id, verification_id, name, sex, birth_date, weight_kg,
         size_category, height_cm, body_length_cm, coat_type, color, is_vaccinated,
-        is_sterilized, is_trained, description
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`,
+        is_sterilized, is_trained, description, microchip_number, pedigree_number, title,
+        awards, health_notes, temperament, breeding_status, birth_place, breeder_name
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
+                $18,$19,$20,$21,$22,$23,$24,$25,$26) RETURNING id`,
       [
         userId, input.breedId, input.regionId || null, verification.rows[0].id, input.name, input.sex,
         input.birthDate || null, input.weightKg ?? null, input.sizeCategory || null,
         input.heightCm ?? null, input.bodyLengthCm ?? null, input.coatType || null,
         input.color || null, input.isVaccinated ?? false, input.isSterilized ?? false,
         input.isTrained ?? false, input.description || null,
+        input.microchipNumber || null, input.pedigreeNumber || null, input.title || null,
+        input.awards || null, input.healthNotes || null, input.temperament || null,
+        input.breedingStatus || 'NONE', input.birthPlace || null, input.breederName || null,
       ],
     );
     await client.query('COMMIT');
@@ -97,7 +113,9 @@ export async function updatePet(id: string, userId: string, isAdmin: boolean, in
     weightKg: 'weight_kg', sizeCategory: 'size_category', heightCm: 'height_cm',
     bodyLengthCm: 'body_length_cm', coatType: 'coat_type', color: 'color',
     isVaccinated: 'is_vaccinated', isSterilized: 'is_sterilized', isTrained: 'is_trained',
-    description: 'description',
+    description: 'description', microchipNumber: 'microchip_number', pedigreeNumber: 'pedigree_number',
+    title: 'title', awards: 'awards', healthNotes: 'health_notes', temperament: 'temperament',
+    breedingStatus: 'breeding_status', birthPlace: 'birth_place', breederName: 'breeder_name',
   };
   for (const [key, column] of Object.entries(map)) {
     const value = input[key as keyof PetInput];

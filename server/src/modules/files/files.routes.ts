@@ -74,7 +74,6 @@ filesRouter.post(
 
 filesRouter.get(
   '/:id/content',
-  requireAuth,
   asyncRoute(async (req, res) => {
     const id = z.string().uuid().parse(req.params.id);
     const result = await pool.query<{ storage_path: string; mime_type: string; uploaded_by: string }>(
@@ -83,8 +82,10 @@ filesRouter.get(
     );
     if (!result.rowCount) throw notFound('Файл не найден');
     const file = result.rows[0];
-    const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'MODERATOR';
-    if (file.uploaded_by !== req.user!.sub && !isAdmin) {
+    const user = req.user;
+    const isAdmin = !!user && (user.role === 'ADMIN' || user.role === 'MODERATOR');
+    const isOwner = !!user && file.uploaded_by === user.sub;
+    if (!isOwner && !isAdmin) {
       const publicFile = await pool.query(
         `SELECT 1 FROM photos ph
            JOIN listing l ON l.pet_id = ph.pet_id AND l.status = 'PUBLISHED'

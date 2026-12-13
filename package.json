@@ -10,6 +10,7 @@
     "start": "npm --prefix server run start",
     "migrate": "npm --prefix server run migrate",
     "seed": "npm --prefix server run seed",
+    "seed:activity": "npm --prefix server run seed:activity",
     "db:init": "npm --prefix server run migrate && npm --prefix server run seed",
     "erd": "npm --prefix server run erd && python scripts/render_erd.py",
     "test": "npm --prefix server test",

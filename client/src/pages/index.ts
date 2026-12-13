@@ -1,13 +1,11 @@
-export { About } from './About';
 export { Admin } from './Admin';
+export { Auth } from './Auth';
 export { Cabinet } from './Cabinet';
 export { Catalog } from './Catalog';
 export { Help } from './Help';
 export { Home } from './Home';
-export { Login } from './Login';
 export { Messages } from './Messages';
 export { NotFound } from './NotFound';
 export { Notifications } from './Notifications';
 export { PetPage } from './PetPage';
-export { Register } from './Register';
 export { ResetPassword } from './ResetPassword';

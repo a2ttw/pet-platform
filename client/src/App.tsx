@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Layout } from './components/Layout';
 import {
-  About, Admin, Cabinet, Catalog, Help, Home, Login, Messages, NotFound, Notifications,
-  PetPage, Register, ResetPassword,
+  Admin, Auth, Cabinet, Catalog, Help, Home, Messages, NotFound, Notifications,
+  PetPage, ResetPassword,
 } from './pages';
 
 function usePath() {
@@ -20,18 +20,17 @@ function usePath() {
 }
 
 function Route({ path }: { path: string }) {
+  if (new URLSearchParams(location.search).has('reset-password')) return <ResetPassword />;
   if (path === '/') return <Home />;
   if (path === '/catalog') return <Catalog />;
   if (path.startsWith('/pet/')) return <PetPage id={path.slice('/pet/'.length)} />;
-  if (path === '/login') return <Login />;
-  if (path === '/register') return <Register />;
+  if (path === '/auth' || path === '/login' || path === '/register') return <Auth />;
   if (path === '/reset-password') return <ResetPassword />;
   if (path === '/cabinet') return <Cabinet />;
   if (path === '/messages') return <Messages />;
   if (path === '/notifications') return <Notifications />;
   if (path === '/admin') return <Admin />;
   if (path === '/help') return <Help />;
-  if (path === '/about') return <About />;
   return <NotFound />;
 }
 

@@ -65,7 +65,7 @@ export const endpoints = {
       method: 'POST',
       body: JSON.stringify({ email, password, name, consent: true }),
     }),
-  me: () => api<{ name: string; email: string; role: string }>('/auth/me'),
+  me: () => api<{ id: string; name: string; email: string; role: string }>('/auth/me'),
   pets: () => api<Pet[]>('/pets'),
   createPet: (data: Record<string, unknown>) => api<Pet>('/pets', { method: 'POST', body: JSON.stringify(data) }),
   catalog: (params: URLSearchParams) => api<CatalogPage>(`/catalog?${params.toString()}`),
@@ -85,6 +85,8 @@ export const endpoints = {
     return api<UploadedFile>('/files/upload', { method: 'POST', body: form });
   },
   publishPet: (petId: string) => api(`/pets/${petId}/publish`, { method: 'POST' }),
+  addComment: (petId: string, text: string) =>
+    api(`/pets/${petId}/comments`, { method: 'POST', body: JSON.stringify({ text }) }),
   addPhoto: (petId: string, fileId: string, sortOrder: number, isMain = false) =>
     api(`/pets/${petId}/photos`, { method: 'POST', body: JSON.stringify({ fileId, sortOrder, isMain }) }),
   addDocument: (petId: string, data: { fileId: string; docTypeId: string; docNumber: string; issuedAt?: string; organization?: string }) =>
@@ -130,6 +132,11 @@ export interface Pet {
   photo_status: string;
   document_status: string;
   moderation_status: string;
+  microchip_number: string | null;
+  pedigree_number: string | null;
+  title: string | null;
+  temperament: string | null;
+  breeding_status: string | null;
 }
 export interface CatalogItem {
   listing_id: string;
@@ -139,6 +146,8 @@ export interface CatalogItem {
   breed: string;
   region: string | null;
   color: string | null;
+  sex: string;
+  birth_date: string | null;
   photo_id: string | null;
 }
 export interface CatalogPage {
@@ -153,16 +162,36 @@ export interface CatalogPage {
 }
 export interface PublicPet {
   id: string;
+  owner_id: string;
+  listing_id: string;
   name: string;
   species: string;
   breed: string;
+  sex: string;
+  birth_date: string | null;
+  weight_kg: string | null;
+  color: string | null;
+  region: string | null;
   description: string | null;
+  microchip_number: string | null;
+  pedigree_number: string | null;
+  title: string | null;
+  awards: string | null;
+  health_notes: string | null;
+  temperament: string | null;
+  breeding_status: string | null;
+  birth_place: string | null;
+  breeder_name: string | null;
+  is_vaccinated: boolean;
+  is_sterilized: boolean;
+  is_trained: boolean;
   document_status: string;
   photo_status: string;
   moderation_status: string;
   checked_at: string | null;
-  photos: Array<{ id: string }>;
-  documents: Array<{ doc_type: string; status: string }>;
+  photos: Array<{ id: string; original_name: string }>;
+  documents: Array<{ doc_type: string; status: string; doc_number: string; issued_at: string | null; organization: string | null; file_id: string }>;
+  comments: Array<{ id: string; text: string; created_at: string; author: string }>;
 }
 export interface Listing {
   id: string;

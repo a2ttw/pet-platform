@@ -13,16 +13,17 @@ export function Messages() {
   const [participantId, setParticipantId] = useState('');
 
   const loadDialogs = () => endpoints.dialogs().then(setDialogs).catch((e: Error) => setError(e.message));
-  useEffect(() => {
-    if (!auth.session) { history.replaceState(null, '', '/login'); document.dispatchEvent(new Event('app:navigate')); return; }
-    loadDialogs();
-  }, []);
-
   const openDialog = (id: string) => {
     setSelected(id);
     endpoints.messages(id).then(setMessages).then(() => endpoints.markDialogRead(id)).then(loadDialogs)
       .catch((e: Error) => setError(e.message));
   };
+  useEffect(() => {
+    if (!auth.session) { history.replaceState(null, '', '/auth'); document.dispatchEvent(new Event('app:navigate')); return; }
+    loadDialogs();
+    const dialogId = new URLSearchParams(location.search).get('dialog');
+    if (dialogId) openDialog(dialogId);
+  }, []);
 
   return (
     <>

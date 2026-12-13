@@ -96,9 +96,12 @@ export async function searchCatalog(input: CatalogQuery) {
 
 export async function getPublicPet(petId: string) {
   const result = await pool.query(
-    `SELECT p.id, p.name, p.sex, p.birth_date, p.weight_kg, p.color, p.description,
+    `SELECT p.id, p.owner_id, p.name, p.sex, p.birth_date, p.weight_kg, p.color, p.description,
+            p.microchip_number, p.pedigree_number, p.title, p.awards, p.health_notes,
+            p.temperament, p.breeding_status, p.birth_place, p.breeder_name,
+            p.is_vaccinated, p.is_sterilized, p.is_trained,
             b.name AS breed, s.name AS species, rg.name AS region,
-            l.title, l.published_at,
+            l.id AS listing_id, l.title, l.published_at,
             v.document_status, v.photo_status, v.moderation_status, v.checked_at
        FROM pet p
        JOIN listing l ON l.pet_id = p.id AND l.status = 'PUBLISHED'
@@ -111,7 +114,7 @@ export async function getPublicPet(petId: string) {
   );
   if (!result.rowCount) return null;
   const id = result.rows[0].id;
-  const [photos, documents] = await Promise.all([
+  const [photos, documents, comments] = await Promise.all([
     pool.query(
       `SELECT f.id, f.original_name, f.mime_type FROM photos ph JOIN file f ON f.id = ph.file_id
         WHERE ph.pet_id = $1 ORDER BY ph.sort_order`,
@@ -123,6 +126,18 @@ export async function getPublicPet(petId: string) {
         WHERE d.pet_id = $1 AND d.status = 'CONFIRMED'`,
       [id],
     ),
+    pool.query(
+      `SELECT c.id, c.text, c.created_at, u.name AS author
+         FROM comment c JOIN "user" u ON u.id = c.author_id
+        WHERE c.listing_id = (SELECT id FROM listing WHERE pet_id = $1) AND c.status = 'VISIBLE'
+        ORDER BY c.created_at DESC LIMIT 50`,
+      [id],
+    ),
   ]);
-  return { ...result.rows[0], photos: photos.rows, documents: documents.rows };
+  return {
+    ...result.rows[0],
+    photos: photos.rows,
+    documents: documents.rows,
+    comments: comments.rows,
+  };
 }

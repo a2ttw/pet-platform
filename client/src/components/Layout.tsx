@@ -20,10 +20,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/catalog">Каталог</Link>
             {loggedIn && <Link to="/messages">Сообщения</Link>}
             {loggedIn && <Link to="/notifications">Уведомления</Link>}
-            {loggedIn ? <Link to="/cabinet">Кабинет</Link> : <Link to="/login">Вход</Link>}
-            {!loggedIn && <Link to="/register">Регистрация</Link>}
+            {loggedIn ? <Link to="/cabinet">Кабинет</Link> : <Link to="/auth">Вход</Link>}
             <Link to="/help">Помощь</Link>
-            <Link to="/about">О проекте</Link>
           </nav>
         </div>
       </header>

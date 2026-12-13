@@ -12,7 +12,14 @@ export function Cabinet() {
   const [dict, setDict] = useState<Dictionaries | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [form, setForm] = useState({ name: '', breedId: '', regionId: '' });
+  const emptyForm = {
+    name: '', breedId: '', regionId: '', sex: 'UNKNOWN', birthDate: '', color: '', weightKg: '',
+    heightCm: '', bodyLengthCm: '', sizeCategory: '', coatType: '',
+    isVaccinated: false, isSterilized: false, isTrained: false,
+    microchipNumber: '', pedigreeNumber: '', title: '', awards: '', healthNotes: '', temperament: '',
+    breedingStatus: 'NONE', birthPlace: '', breederName: '', description: '',
+  };
+  const [form, setForm] = useState(emptyForm);
   const [uploads, setUploads] = useState<Record<string, { photo?: File; document?: File; docType?: string; docNumber?: string }>>({});
 
   const fail = (e: Error) => setError(e.message);
@@ -20,7 +27,7 @@ export function Cabinet() {
 
   useEffect(() => {
     if (!auth.session) {
-      history.replaceState(null, '', '/login');
+      history.replaceState(null, '', '/auth');
       document.dispatchEvent(new Event('app:navigate'));
       return;
     }
@@ -39,24 +46,124 @@ export function Cabinet() {
 
       <Card className="form">
         <h2>Новая карточка питомца</h2>
-        <Field id="pet-name" label="Имя">
-          <input id="pet-name" name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </Field>
+        <p className="card-meta">Обязательны имя, порода и пол. Остальные сведения можно добавить позже.</p>
+        <div className="form-row">
+          <Field id="pet-name" label="Имя">
+            <input id="pet-name" name="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field id="pet-sex" label="Пол">
+            <select id="pet-sex" name="sex" value={form.sex} onChange={(e) => setForm({ ...form, sex: e.target.value })}>
+              <option value="UNKNOWN">Не указан</option>
+              <option value="MALE">Мужской</option>
+              <option value="FEMALE">Женский</option>
+            </select>
+          </Field>
+        </div>
         <Field id="pet-breed" label="Порода">
-          <select id="pet-breed" value={form.breedId} onChange={(e) => setForm({ ...form, breedId: e.target.value })}>
+          <select id="pet-breed" name="breedId" value={form.breedId} onChange={(e) => setForm({ ...form, breedId: e.target.value })}>
             <option value="">Выберите породу</option>
             {dict?.breeds.map((breed) => <option key={breed.id} value={breed.id}>{breed.species} · {breed.name}</option>)}
           </select>
         </Field>
-        <Field id="pet-region" label="Регион">
-          <select id="pet-region" value={form.regionId} onChange={(e) => setForm({ ...form, regionId: e.target.value })}>
-            <option value="">Не указан</option>
-            {dict?.regions.map((region) => <option key={region.id} value={region.id}>{region.name}</option>)}
-          </select>
+        <div className="form-row">
+          <Field id="pet-birth" label="Дата рождения">
+            <input id="pet-birth" name="birthDate" type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
+          </Field>
+          <Field id="pet-region" label="Регион">
+            <select id="pet-region" name="regionId" value={form.regionId} onChange={(e) => setForm({ ...form, regionId: e.target.value })}>
+              <option value="">Не указан</option>
+              {dict?.regions.map((region) => <option key={region.id} value={region.id}>{region.name}</option>)}
+            </select>
+          </Field>
+        </div>
+
+        <h3>Дополнительно</h3>
+        <div className="form-row">
+          <Field id="pet-color" label="Окрас">
+            <input id="pet-color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
+          </Field>
+          <Field id="pet-weight" label="Вес, кг">
+            <input id="pet-weight" type="number" min="0" step="0.01" value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} />
+          </Field>
+        </div>
+        <div className="form-row">
+          <Field id="pet-height" label="Рост, см">
+            <input id="pet-height" type="number" min="0" value={form.heightCm} onChange={(e) => setForm({ ...form, heightCm: e.target.value })} />
+          </Field>
+          <Field id="pet-length" label="Длина тела, см">
+            <input id="pet-length" type="number" min="0" value={form.bodyLengthCm} onChange={(e) => setForm({ ...form, bodyLengthCm: e.target.value })} />
+          </Field>
+        </div>
+        <div className="form-row">
+          <Field id="pet-size" label="Размер">
+            <select id="pet-size" value={form.sizeCategory} onChange={(e) => setForm({ ...form, sizeCategory: e.target.value })}>
+              <option value="">Не указан</option>
+              <option value="SMALL">Маленький</option>
+              <option value="MEDIUM">Средний</option>
+              <option value="LARGE">Крупный</option>
+            </select>
+          </Field>
+          <Field id="pet-coat" label="Тип шерсти">
+            <input id="pet-coat" value={form.coatType} onChange={(e) => setForm({ ...form, coatType: e.target.value })} />
+          </Field>
+        </div>
+
+        <h3>Ветеринарные сведения</h3>
+        <Field id="pet-chip" label="Номер микрочипа">
+          <input id="pet-chip" value={form.microchipNumber} onChange={(e) => setForm({ ...form, microchipNumber: e.target.value })} placeholder="15 цифр…" />
+        </Field>
+        <label className="check"><input type="checkbox" checked={form.isVaccinated} onChange={(e) => setForm({ ...form, isVaccinated: e.target.checked })} /> Прививки сделаны</label>
+        <label className="check"><input type="checkbox" checked={form.isSterilized} onChange={(e) => setForm({ ...form, isSterilized: e.target.checked })} /> Стерилизован</label>
+        <label className="check"><input type="checkbox" checked={form.isTrained} onChange={(e) => setForm({ ...form, isTrained: e.target.checked })} /> Дрессирован</label>
+        <Field id="pet-health" label="Состояние здоровья">
+          <textarea id="pet-health" value={form.healthNotes} onChange={(e) => setForm({ ...form, healthNotes: e.target.value })} />
+        </Field>
+
+        <h3>Племенные сведения</h3>
+        <div className="form-row">
+          <Field id="pet-pedigree" label="Номер родословной">
+            <input id="pet-pedigree" value={form.pedigreeNumber} onChange={(e) => setForm({ ...form, pedigreeNumber: e.target.value })} />
+          </Field>
+          <Field id="pet-title" label="Титул">
+            <input id="pet-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+          </Field>
+        </div>
+        <div className="form-row">
+          <Field id="pet-awards" label="Награды и выставки">
+            <textarea id="pet-awards" value={form.awards} onChange={(e) => setForm({ ...form, awards: e.target.value })} />
+          </Field>
+          <Field id="pet-temperament" label="Темперамент">
+            <input id="pet-temperament" value={form.temperament} onChange={(e) => setForm({ ...form, temperament: e.target.value })} />
+          </Field>
+          <Field id="pet-breeding" label="Племенной статус">
+            <select id="pet-breeding" value={form.breedingStatus} onChange={(e) => setForm({ ...form, breedingStatus: e.target.value })}>
+              <option value="NONE">Не указан</option>
+              <option value="FOR_BREEDING">Для разведения</option>
+              <option value="NOT_FOR_BREEDING">Не для разведения</option>
+            </select>
+          </Field>
+        </div>
+        <div className="form-row">
+          <Field id="pet-birthplace" label="Место рождения">
+            <input id="pet-birthplace" value={form.birthPlace} onChange={(e) => setForm({ ...form, birthPlace: e.target.value })} />
+          </Field>
+          <Field id="pet-breeder" label="Заводчик">
+            <input id="pet-breeder" value={form.breederName} onChange={(e) => setForm({ ...form, breederName: e.target.value })} />
+          </Field>
+        </div>
+        <Field id="pet-description" label="Описание">
+          <textarea id="pet-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
         <Button disabled={!form.name || !form.breedId} onClick={() => {
-          endpoints.createPet({ ...form, sex: 'UNKNOWN' })
-            .then(() => { setForm({ name: '', breedId: '', regionId: '' }); return loadPets(); })
+          const payload = {
+            ...form,
+            weightKg: form.weightKg ? Number(form.weightKg) : undefined,
+            heightCm: form.heightCm ? Number(form.heightCm) : undefined,
+            bodyLengthCm: form.bodyLengthCm ? Number(form.bodyLengthCm) : undefined,
+            sizeCategory: form.sizeCategory || undefined,
+          };
+          endpoints.createPet(payload)
+            .then(() => { setForm(emptyForm); return loadPets(); })
             .catch(fail);
         }}>Создать карточку</Button>
       </Card>

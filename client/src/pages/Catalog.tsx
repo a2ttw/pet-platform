@@ -1,18 +1,26 @@
 import { useEffect, useState } from 'react';
-import { endpoints, type CatalogPage } from '../api';
+import { endpoints, type CatalogPage, type PublicPet } from '../api';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { Link } from '../components/Link';
+import { CatalogFilters, emptyFilters, type CatalogFilterState } from '../components/CatalogFilters';
+import { PetCard } from '../components/PetCard';
+import { PetModal } from '../components/PetModal';
 
-export function Catalog() {
+export function Catalog({ compact = false }: { compact?: boolean }) {
   const [page, setPage] = useState<CatalogPage | null>(null);
   const [error, setError] = useState('');
-  const [filters, setFilters] = useState(() => {
+  const [selected, setSelected] = useState<PublicPet | null>(null);
+  const [filters, setFilters] = useState<CatalogFilterState>(() => {
     const params = new URLSearchParams(location.search);
     return {
+      ...emptyFilters,
       q: params.get('q') || '',
       species: params.get('species') || '',
+      breedId: params.get('breedId') || '',
+      regionId: params.get('regionId') || '',
       sex: params.get('sex') || '',
+      ageFrom: params.get('ageFrom') || '',
+      ageTo: params.get('ageTo') || '',
       page: Number(params.get('page') || 1),
     };
   });
@@ -26,54 +34,48 @@ export function Catalog() {
     endpoints.catalog(params).then(setPage).catch((e: Error) => setError(e.message));
   }, [filters]);
 
+  const openPet = (petId: string) => {
+    endpoints.publicPet(petId).then(setSelected).catch((e: Error) => setError(e.message));
+  };
+
   return (
     <>
-      <h1>Каталог питомцев</h1>
-      <div className="filters">
-        <input aria-label="Поиск" placeholder="Имя или описание…" value={filters.q}
-          onChange={(e) => setFilters({ ...filters, q: e.target.value, page: 1 })} />
-        <input aria-label="Вид" placeholder="Кошка или Собака" value={filters.species}
-          onChange={(e) => setFilters({ ...filters, species: e.target.value, page: 1 })} />
-        <select aria-label="Пол" value={filters.sex}
-          onChange={(e) => setFilters({ ...filters, sex: e.target.value, page: 1 })}>
-          <option value="">Любой пол</option>
-          <option value="MALE">Мужской</option>
-          <option value="FEMALE">Женский</option>
-        </select>
-      </div>
+      {!compact && <h1>Каталог питомцев</h1>}
+      <CatalogFilters filters={filters} onChange={setFilters} />
       {error && <p className="error" role="status" aria-live="polite">{error}</p>}
       {!page && !error && <p>Загрузка…</p>}
       {page && (
         <>
           <p className="card-meta">Найдено: {page.total}</p>
           {page.items.length ? (
-            <div className="grid">
+            <div className="catalog-grid">
               {page.items.map((item) => (
-                <Card key={item.listing_id}>
-                  {item.photo_id && (
-                    <img className="card-photo" src={`/api/v1/files/${item.photo_id}/content`}
-                      alt={item.name} width={400} height={300} loading="lazy" />
-                  )}
-                  <h3><Link to={`/pet/${item.pet_id}`}>{item.name}</Link></h3>
-                  <p className="card-meta">{item.species} · {item.breed} · {item.region || 'регион не указан'}</p>
-                </Card>
+                <PetCard key={item.listing_id} item={item} onOpen={() => openPet(item.pet_id)} />
               ))}
             </div>
           ) : (
             <Card>
-              <p>Анкет пока нет. Загляните позже или <Link to="/register">создайте свою карточку</Link>.</p>
+              <p>По этим фильтрам анкет нет. Сбросьте фильтры или загляните позже.</p>
+              <Button variant="secondary" onClick={() => setFilters(emptyFilters)}>Сбросить фильтры</Button>
             </Card>
           )}
           {page.total > page.limit && (
-            <p>
+            <nav className="pager" aria-label="Страницы каталога">
               <Button variant="secondary" disabled={page.page === 1}
-                onClick={() => setFilters({ ...filters, page: page.page - 1 })}>Назад</Button>{' '}
-              <span className="card-meta">Страница {page.page}</span>{' '}
+                onClick={() => setFilters({ ...filters, page: page.page - 1 })}>Назад</Button>
+              <span className="card-meta">Страница {page.page} из {page.pages}</span>
               <Button variant="secondary" disabled={!page.hasNext}
                 onClick={() => setFilters({ ...filters, page: page.page + 1 })}>Вперёд</Button>
-            </p>
+            </nav>
           )}
         </>
+      )}
+      {selected && (
+        <PetModal
+          pet={selected}
+          onClose={() => setSelected(null)}
+          onComment={setSelected}
+        />
       )}
     </>
   );

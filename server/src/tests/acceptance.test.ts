@@ -165,6 +165,28 @@ describe('Таблица 2 — сценарии приёмки', () => {
     expect(entry.user).toBeTruthy();
   });
 
+  it('Главное фото опубликованной анкеты доступно без авторизации', async () => {
+    const owner = await makeUser();
+    const admin = await makeUser('ADMIN');
+    const breed = await pool.query<{ id: string }>('SELECT id FROM breed LIMIT 1');
+    const pet = await createPet(owner.token!, breed.rows[0].id, `Фото-${unique()}`);
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000100f6d3f4a80000000049454e44ae426082', 'hex');
+    const uploaded = await request(app).post('/api/v1/files/upload')
+      .set('Authorization', `Bearer ${owner.token!}`)
+      .field('kind', 'photo').attach('file', png, 'pet.png');
+    expect(uploaded.status).toBe(201);
+    await request(app).post(`/api/v1/pets/${pet.body.id}/photos`)
+      .set('Authorization', `Bearer ${owner.token!}`)
+      .send({ fileId: uploaded.body.id, sortOrder: 0, isMain: true });
+    await request(app).post(`/api/v1/pets/${pet.body.id}/publish`).set('Authorization', `Bearer ${owner.token!}`);
+    const listing = (await request(app).get('/api/v1/moderation/queue').set('Authorization', `Bearer ${admin.token}`))
+      .body.find((l: { pet_name: string }) => l.pet_name === pet.body.name);
+    await request(app).patch(`/api/v1/moderation/listings/${listing.id}`)
+      .set('Authorization', `Bearer ${admin.token}`).send({ decision: 'PUBLISHED' });
+    const guest = await request(app).get(`/api/v1/files/${uploaded.body.id}/content`);
+    expect(guest.status).toBe(200);
+  });
+
   it('6-7. Адаптив проверяется вручную; RBAC и безопасность на сервере', async () => {
     const user = await makeUser();
     expect((await request(app).get('/api/v1/admin/users').set('Authorization', `Bearer ${user.token!}`)).status).toBe(403);

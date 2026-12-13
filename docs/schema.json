@@ -1,6 +1,6 @@
 {
   "database": "postgres://***@localhost:5434/pet_platform",
-  "generatedAt": "2026-12-10T18:51:55.247Z",
+  "generatedAt": "2026-12-13T18:16:17.620Z",
   "tableCount": 23,
   "tables": [
     {
@@ -823,6 +823,78 @@
           "column_name": "updated_at",
           "data_type": "timestamp with time zone",
           "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "microchip_number",
+          "data_type": "character varying(50)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "pedigree_number",
+          "data_type": "character varying(100)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "title",
+          "data_type": "character varying(120)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "awards",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "health_notes",
+          "data_type": "text",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "temperament",
+          "data_type": "character varying(100)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "breeding_status",
+          "data_type": "character varying(30)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "birth_place",
+          "data_type": "character varying(120)",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "breeder_name",
+          "data_type": "character varying(120)",
+          "is_nullable": false,
           "is_pk": false,
           "is_unique": false
         }
