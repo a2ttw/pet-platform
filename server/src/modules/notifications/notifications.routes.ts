@@ -11,7 +11,7 @@ notificationsRouter.use(requireAuth);
 const pagingSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
-  unreadOnly: z.coerce.boolean().default(false),
+  unreadOnly: z.preprocess((value) => value === 'true' || value === true, z.boolean()).default(false),
 });
 
 notificationsRouter.get(

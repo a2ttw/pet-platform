@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { auth, endpoints, type PublicPet } from '../api';
+import { breedingLabel } from '../lib/status';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Link } from './Link';
@@ -94,7 +95,7 @@ export function PetModal({
               <div><dt>Родословная</dt><dd>{pet.pedigree_number || '—'}</dd></div>
               <div><dt>Титул</dt><dd>{pet.title || '—'}</dd></div>
               <div><dt>Темперамент</dt><dd>{pet.temperament || '—'}</dd></div>
-              <div><dt>Племенной статус</dt><dd>{pet.breeding_status || 'NONE'}</dd></div>
+              <div><dt>Племенной статус</dt><dd>{breedingLabel(pet.breeding_status)}</dd></div>
               <div><dt>Место рождения</dt><dd>{pet.birth_place || '—'}</dd></div>
               <div><dt>Заводчик</dt><dd>{pet.breeder_name || '—'}</dd></div>
               <div><dt>Прививки / стерилизация / дрессировка</dt>

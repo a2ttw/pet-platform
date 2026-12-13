@@ -68,6 +68,8 @@ export const endpoints = {
   me: () => api<{ id: string; name: string; email: string; role: string }>('/auth/me'),
   pets: () => api<Pet[]>('/pets'),
   createPet: (data: Record<string, unknown>) => api<Pet>('/pets', { method: 'POST', body: JSON.stringify(data) }),
+  updatePet: (id: string, data: Record<string, unknown>) =>
+    api<Pet>(`/pets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   catalog: (params: URLSearchParams) => api<CatalogPage>(`/catalog?${params.toString()}`),
   publicPet: (id: string) => api<PublicPet>(`/catalog/${id}`),
   queue: () => api<Listing[]>('/moderation/queue'),
@@ -127,16 +129,31 @@ export interface Pet {
   species: string;
   breed: string;
   sex: string;
-  color: string | null;
   listing_status: string | null;
+  photo_id: string | null;
   photo_status: string;
   document_status: string;
   moderation_status: string;
+  birth_date: string | null;
+  weight_kg: string | null;
+  size_category: string | null;
+  height_cm: number | null;
+  body_length_cm: number | null;
+  coat_type: string | null;
+  color: string | null;
+  is_vaccinated: boolean;
+  is_sterilized: boolean;
+  is_trained: boolean;
+  description: string | null;
   microchip_number: string | null;
   pedigree_number: string | null;
   title: string | null;
+  awards: string | null;
+  health_notes: string | null;
   temperament: string | null;
   breeding_status: string | null;
+  birth_place: string | null;
+  breeder_name: string | null;
 }
 export interface CatalogItem {
   listing_id: string;

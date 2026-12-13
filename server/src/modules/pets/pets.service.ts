@@ -38,7 +38,9 @@ const PET_SELECT = `
          v.document_status, v.photo_status, v.moderation_status, v.comment_status,
          v.vaccination_status, v.sterilization_status, v.training_status,
          v.checked_by, v.checked_at,
-         l.id AS listing_id, l.status AS listing_status, l.published_at, l.rejection_reason
+         l.id AS listing_id, l.status AS listing_status, l.published_at, l.rejection_reason,
+         (SELECT f.id FROM photos ph JOIN file f ON f.id = ph.file_id
+           WHERE ph.pet_id = p.id AND ph.is_main = true ORDER BY ph.sort_order LIMIT 1) AS photo_id
     FROM pet p
     JOIN breed b ON b.id = p.breed_id
     JOIN species s ON s.id = b.species_id
