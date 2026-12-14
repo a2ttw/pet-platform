@@ -58,13 +58,14 @@ export function PetPage({ id }: { id: string }) {
         <div className="detail-info">
           <h2>Характеристики</h2>
           <dl className="facts">
+            <div><dt>Кличка / имя</dt><dd>{pet.name}</dd></div>
             <div><dt>Пол</dt><dd>{pet.sex === 'MALE' ? 'Мужской' : pet.sex === 'FEMALE' ? 'Женский' : 'Не указан'}</dd></div>
             <div><dt>Дата рождения</dt><dd>{date(pet.birth_date)}</dd></div>
             <div><dt>Вес</dt><dd>{pet.weight_kg ? `${pet.weight_kg} кг` : '—'}</dd></div>
             <div><dt>Окрас</dt><dd>{pet.color || '—'}</dd></div>
             <div><dt>Микрочип</dt><dd>{pet.microchip_number || '—'}</dd></div>
             <div><dt>Родословная</dt><dd>{pet.pedigree_number || '—'}</dd></div>
-            <div><dt>Титул</dt><dd>{pet.title || '—'}</dd></div>
+            {pet.title && <div><dt>Титул / звание</dt><dd>{pet.title}</dd></div>}
             <div><dt>Награды</dt><dd>{pet.awards || '—'}</dd></div>
             <div><dt>Состояние здоровья</dt><dd>{pet.health_notes || '—'}</dd></div>
             <div><dt>Темперамент</dt><dd>{pet.temperament || '—'}</dd></div>

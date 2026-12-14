@@ -175,8 +175,23 @@ moderationRouter.get(
       limit: z.coerce.number().int().min(1).max(50).default(20),
     }).parse(req.query);
     const result = await pool.query(
-      `SELECT l.id, l.status, l.title, l.created_at, p.name AS pet_name, u.name AS owner
-         FROM listing l JOIN pet p ON p.id = l.pet_id JOIN "user" u ON u.id = p.owner_id
+      `SELECT l.id, l.status, l.title AS listing_title, l.created_at,
+              p.id AS pet_id, p.name AS pet_name, b.name AS breed, s.name AS species,
+              u.name AS owner, v.photo_status, v.document_status, v.moderation_status,
+              (SELECT json_agg(json_build_object('id', f.id, 'sort', ph.sort_order, 'main', ph.is_main)
+                               ORDER BY ph.sort_order)
+                 FROM photos ph JOIN file f ON f.id = ph.file_id WHERE ph.pet_id = p.id) AS photos,
+              (SELECT json_agg(json_build_object('id', d.id, 'type', t.name, 'number', d.doc_number,
+                                                 'status', d.status, 'fileId', f.id)
+                               ORDER BY d.created_at)
+                 FROM vetdoc d JOIN doctype t ON t.id = d.doc_type_id JOIN file f ON f.id = d.file_id
+                WHERE d.pet_id = p.id) AS documents
+         FROM listing l
+         JOIN pet p ON p.id = l.pet_id
+         JOIN "user" u ON u.id = p.owner_id
+         JOIN breed b ON b.id = p.breed_id
+         JOIN species s ON s.id = b.species_id
+         LEFT JOIN verification v ON v.id = p.verification_id
         WHERE l.status IN ('PENDING', 'DRAFT') ORDER BY l.created_at
         LIMIT $1 OFFSET $2`,
       [paging.limit, (paging.page - 1) * paging.limit],
@@ -220,6 +235,26 @@ moderationRouter.patch(
     };
     const filtered = Object.fromEntries(Object.entries(mapped).filter(([, value]) => value !== undefined));
     res.json(await service.setVerification(req.params.id, filtered, req.user!.sub));
+  }),
+);
+
+moderationRouter.patch(
+  '/photos/:id',
+  asyncRoute(async (req, res) => {
+    const id = z.string().uuid().parse(req.params.id);
+    const status = z.enum(['CONFIRMED', 'REJECTED']).parse(req.body?.status);
+    await service.moderatePhoto(id, status, req.user!.sub);
+    res.json({ message: 'Решение по фотографии сохранено' });
+  }),
+);
+
+moderationRouter.patch(
+  '/documents/:id',
+  asyncRoute(async (req, res) => {
+    const id = z.string().uuid().parse(req.params.id);
+    const status = z.enum(['CONFIRMED', 'REJECTED']).parse(req.body?.status);
+    await service.moderateDocument(id, status, req.user!.sub);
+    res.json({ message: 'Решение по документу сохранено' });
   }),
 );
 
@@ -374,7 +409,24 @@ complaintsRouter.get(
       limit: z.coerce.number().int().min(1).max(50).default(20),
     }).parse(req.query);
     const result = await pool.query(
-      `SELECT c.*, u.name AS complainant FROM complaint c JOIN "user" u ON u.id = c.complainant_id
+      `SELECT c.*, u.name AS complainant,
+              CASE c.target_type
+                WHEN 'LISTING' THEN l.title WHEN 'COMMENT' THEN left(co.text, 160) WHEN 'USER' THEN tu.name
+              END AS target_label,
+              CASE c.target_type
+                WHEN 'LISTING' THEN lp.name WHEN 'COMMENT' THEN cu.name WHEN 'USER' THEN tu.email
+              END AS target_subject,
+              CASE c.target_type
+                WHEN 'LISTING' THEN l.status WHEN 'COMMENT' THEN co.status WHEN 'USER' THEN tu.status
+              END AS target_status,
+              lp.id AS target_pet_id
+         FROM complaint c
+         JOIN "user" u ON u.id = c.complainant_id
+         LEFT JOIN listing l ON c.target_type = 'LISTING' AND l.id = c.target_id
+         LEFT JOIN pet lp ON lp.id = l.pet_id
+         LEFT JOIN comment co ON c.target_type = 'COMMENT' AND co.id = c.target_id
+         LEFT JOIN "user" cu ON cu.id = co.author_id
+         LEFT JOIN "user" tu ON c.target_type = 'USER' AND tu.id = c.target_id
         ORDER BY c.created_at DESC LIMIT $1 OFFSET $2`,
       [paging.limit, (paging.page - 1) * paging.limit],
     );

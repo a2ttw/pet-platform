@@ -181,6 +181,7 @@ export interface PublicPet {
   id: string;
   owner_id: string;
   listing_id: string;
+  listing_title: string;
   name: string;
   species: string;
   breed: string;

@@ -118,7 +118,7 @@ async function main() {
         [imagePath, demoId, p.photo, stat.size],
       );
       await pool.query(
-        'INSERT INTO photos (pet_id, file_id, sort_order, is_main) VALUES ($1,$2,0,true)',
+        "INSERT INTO photos (pet_id, file_id, sort_order, is_main, status) VALUES ($1,$2,0,true,'CONFIRMED')",
         [petId, file.rows[0].id],
       );
       if (i < 2) {
@@ -129,7 +129,7 @@ async function main() {
            VALUES ($1,$2,$3,'image/jpeg',$4) RETURNING id`,
           [dupPath, demoId, `dup-${p.photo}`, stat.size],
         );
-        await pool.query('INSERT INTO photos (pet_id, file_id, sort_order) VALUES ($1,$2,1)', [petId, second.rows[0].id]);
+        await pool.query("INSERT INTO photos (pet_id, file_id, sort_order, status) VALUES ($1,$2,1,'CONFIRMED')", [petId, second.rows[0].id]);
       }
     }
 

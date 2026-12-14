@@ -40,7 +40,8 @@ const PET_SELECT = `
          v.checked_by, v.checked_at,
          l.id AS listing_id, l.status AS listing_status, l.published_at, l.rejection_reason,
          (SELECT f.id FROM photos ph JOIN file f ON f.id = ph.file_id
-           WHERE ph.pet_id = p.id AND ph.is_main = true ORDER BY ph.sort_order LIMIT 1) AS photo_id
+           WHERE ph.pet_id = p.id AND ph.is_main = true AND ph.status = 'CONFIRMED'
+           ORDER BY ph.sort_order LIMIT 1) AS photo_id
     FROM pet p
     JOIN breed b ON b.id = p.breed_id
     JOIN species s ON s.id = b.species_id
@@ -49,13 +50,14 @@ const PET_SELECT = `
     LEFT JOIN listing l ON l.pet_id = p.id
 `;
 
-export async function listPets(userId: string, isAdmin: boolean, page = 1, limit = 20) {
+export async function listPets(userId: string, _isAdmin: boolean, page = 1, limit = 20) {
   const safeLimit = Math.min(limit, 50);
-  const params: unknown[] = isAdmin ? [] : [userId];
+  // Личный кабинет всегда показывает только питомцы текущего пользователя,
+  // даже если он администратор. Все анкеты.admin видит в очереди модерации.
   const result = await pool.query(
-    `${PET_SELECT} ${isAdmin ? '' : 'WHERE p.owner_id = $1'}
-      ORDER BY p.created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-    [...params, safeLimit, (page - 1) * safeLimit],
+    `${PET_SELECT} WHERE p.owner_id = $1
+      ORDER BY p.created_at DESC LIMIT $2 OFFSET $3`,
+    [userId, safeLimit, (page - 1) * safeLimit],
   );
   return result.rows;
 }
@@ -243,6 +245,16 @@ export async function moderateListing(listingId: string, decision: 'PUBLISHED' |
     );
     if (!updated.rowCount) throw notFound('Анкета не найдена или уже обработана');
     const petId = updated.rows[0].pet_id;
+    if (decision === 'PUBLISHED') {
+      const media = await client.query<{ photos_pending: string; docs_pending: string }>(
+        `SELECT (SELECT count(*)::text FROM photos WHERE pet_id = $1::uuid AND status <> 'CONFIRMED') AS photos_pending,
+                (SELECT count(*)::text FROM vetdoc WHERE pet_id = $1::uuid AND status <> 'CONFIRMED') AS docs_pending`,
+        [petId],
+      );
+      if (Number(media.rows[0].photos_pending) || Number(media.rows[0].docs_pending)) {
+        throw badRequest('Сначала подтвердите все фотографии и ветеринарные документы');
+      }
+    }
     const owner = await client.query<{ owner_id: string }>('SELECT owner_id FROM pet WHERE id = $1', [petId]);
     await client.query(
       `UPDATE verification SET moderation_status = $2, checked_by = $3, checked_at = now()
@@ -261,6 +273,86 @@ export async function moderateListing(listingId: string, decision: 'PUBLISHED' |
         owner.rows[0].owner_id,
         decision === 'PUBLISHED' ? 'Анкета опубликована' : 'Анкета отклонена',
         reason || 'Ваша анкета прошла проверку',
+        `/pet/${petId}`,
+      ],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function moderatePhoto(photoId: string, status: 'CONFIRMED' | 'REJECTED', adminId: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const updated = await client.query<{ pet_id: string }>(
+      'UPDATE photos SET status = $2 WHERE id = $1 RETURNING pet_id',
+      [photoId, status],
+    );
+    if (!updated.rowCount) throw notFound('Фотография не найдена');
+    const petId = updated.rows[0].pet_id;
+    const owner = await client.query<{ owner_id: string }>('SELECT owner_id FROM pet WHERE id = $1', [petId]);
+    await client.query(
+      `UPDATE verification SET photo_status = $2, checked_by = $3::uuid, checked_at = now()
+         FROM pet WHERE pet.verification_id = verification.id AND pet.id = $1`,
+      [petId, status, adminId],
+    );
+    await client.query(
+      `INSERT INTO audit (user_id, action, entity_type, entity_id, details)
+       VALUES ($1, 'PHOTO_MODERATED', 'PHOTO', $2, $3::jsonb)`,
+      [adminId, photoId, JSON.stringify({ status })],
+    );
+    await client.query(
+      `INSERT INTO notification (user_id, type, title, text, link)
+       VALUES ($1, 'MODERATION', $2, $3, $4)`,
+      [
+        owner.rows[0].owner_id,
+        status === 'CONFIRMED' ? 'Фотография подтверждена' : 'Фотография отклонена',
+        status === 'CONFIRMED' ? 'Администратор подтвердил фотографию питомца.' : 'Загрузите более качественную фотографию.',
+        `/pet/${petId}`,
+      ],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function moderateDocument(docId: string, status: 'CONFIRMED' | 'REJECTED', adminId: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const updated = await client.query<{ pet_id: string }>(
+      'UPDATE vetdoc SET status = $2 WHERE id = $1 RETURNING pet_id',
+      [docId, status],
+    );
+    if (!updated.rowCount) throw notFound('Ветеринарный документ не найден');
+    const petId = updated.rows[0].pet_id;
+    const owner = await client.query<{ owner_id: string }>('SELECT owner_id FROM pet WHERE id = $1', [petId]);
+    await client.query(
+      `UPDATE verification SET document_status = $2, checked_by = $3::uuid, checked_at = now()
+         FROM pet WHERE pet.verification_id = verification.id AND pet.id = $1`,
+      [petId, status, adminId],
+    );
+    await client.query(
+      `INSERT INTO audit (user_id, action, entity_type, entity_id, details)
+       VALUES ($1, 'VETDOC_MODERATED', 'VETDOC', $2, $3::jsonb)`,
+      [adminId, docId, JSON.stringify({ status })],
+    );
+    await client.query(
+      `INSERT INTO notification (user_id, type, title, text, link)
+       VALUES ($1, 'MODERATION', $2, $3, $4)`,
+      [
+        owner.rows[0].owner_id,
+        status === 'CONFIRMED' ? 'Документ подтверждён' : 'Документ отклонён',
+        status === 'CONFIRMED' ? 'Администратор подтвердил ветеринарный документ.' : 'Проверьте данные документа и загрузите новый.',
         `/pet/${petId}`,
       ],
     );

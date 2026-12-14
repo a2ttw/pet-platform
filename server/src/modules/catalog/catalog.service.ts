@@ -68,7 +68,7 @@ export async function searchCatalog(input: CatalogQuery) {
        ${from}
        LEFT JOIN LATERAL (
          SELECT file.id FROM photos ph JOIN file ON file.id = ph.file_id
-          WHERE ph.pet_id = p.id AND ph.is_main = true
+          WHERE ph.pet_id = p.id AND ph.is_main = true AND ph.status = 'CONFIRMED'
           ORDER BY ph.sort_order LIMIT 1
        ) f ON true
        ${whereSql}
@@ -101,7 +101,7 @@ export async function getPublicPet(petId: string) {
             p.temperament, p.breeding_status, p.birth_place, p.breeder_name,
             p.is_vaccinated, p.is_sterilized, p.is_trained,
             b.name AS breed, s.name AS species, rg.name AS region,
-            l.id AS listing_id, l.title, l.published_at,
+            l.id AS listing_id, l.title AS listing_title, l.published_at,
             v.document_status, v.photo_status, v.moderation_status, v.checked_at
        FROM pet p
        JOIN listing l ON l.pet_id = p.id AND l.status = 'PUBLISHED'
@@ -117,7 +117,7 @@ export async function getPublicPet(petId: string) {
   const [photos, documents, comments] = await Promise.all([
     pool.query(
       `SELECT f.id, f.original_name, f.mime_type FROM photos ph JOIN file f ON f.id = ph.file_id
-        WHERE ph.pet_id = $1 ORDER BY ph.sort_order`,
+        WHERE ph.pet_id = $1 AND ph.status = 'CONFIRMED' ORDER BY ph.sort_order`,
       [id],
     ),
     pool.query(

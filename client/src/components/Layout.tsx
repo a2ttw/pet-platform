@@ -1,14 +1,23 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { api, auth } from '../api';
+import { api, auth, endpoints } from '../api';
 import { Button } from './Button';
 import { Link } from './Link';
 
 export function Layout({ children }: { children: ReactNode }) {
   const [loggedIn, setLoggedIn] = useState(!!auth.session);
+  const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
-    const handler = () => setLoggedIn(!!auth.session);
-    document.addEventListener('app:navigate', handler);
-    return () => document.removeEventListener('app:navigate', handler);
+    const refresh = () => {
+      setLoggedIn(!!auth.session);
+      if (auth.session) {
+        endpoints.me().then((me) => setIsAdmin(me.role === 'ADMIN' || me.role === 'MODERATOR')).catch(() => setIsAdmin(false));
+      } else {
+        setIsAdmin(false);
+      }
+    };
+    refresh();
+    document.addEventListener('app:navigate', refresh);
+    return () => document.removeEventListener('app:navigate', refresh);
   }, []);
 
   const logout = async () => {
@@ -35,6 +44,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <Link to="/catalog">Каталог</Link>
             {loggedIn && <Link to="/messages">Сообщения</Link>}
             {loggedIn && <Link to="/notifications">Уведомления</Link>}
+            {isAdmin && <Link to="/admin">Модерация</Link>}
             {loggedIn ? <Link to="/cabinet">Личный кабинет</Link> : <Link to="/auth">Вход</Link>}
             <Link to="/help">Помощь</Link>
             {loggedIn && <Button variant="ghost" onClick={logout}>Выйти</Button>}

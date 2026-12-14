@@ -3,7 +3,6 @@ import { auth, endpoints, type PublicPet } from '../api';
 import { breedingLabel } from '../lib/status';
 import { Badge } from './Badge';
 import { Button } from './Button';
-import { Link } from './Link';
 
 const date = (value: string | null) => value
   ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long' }).format(new Date(value))
@@ -87,13 +86,14 @@ export function PetModal({
             <h2 id="pet-modal-title">{pet.name}</h2>
             <p className="card-meta">{pet.species} · {pet.breed} · {pet.region || 'регион не указан'}</p>
             <dl className="facts">
+              <div><dt>Кличка / имя</dt><dd>{pet.name}</dd></div>
               <div><dt>Пол</dt><dd>{pet.sex === 'MALE' ? 'Мужской' : pet.sex === 'FEMALE' ? 'Женский' : 'Не указан'}</dd></div>
               <div><dt>Дата рождения</dt><dd>{date(pet.birth_date)}</dd></div>
               <div><dt>Вес</dt><dd>{pet.weight_kg ? `${pet.weight_kg} кг` : '—'}</dd></div>
               <div><dt>Окрас</dt><dd>{pet.color || '—'}</dd></div>
               <div><dt>Микрочип</dt><dd>{pet.microchip_number || '—'}</dd></div>
               <div><dt>Родословная</dt><dd>{pet.pedigree_number || '—'}</dd></div>
-              <div><dt>Титул</dt><dd>{pet.title || '—'}</dd></div>
+              {pet.title && <div><dt>Титул / звание</dt><dd>{pet.title}</dd></div>}
               <div><dt>Темперамент</dt><dd>{pet.temperament || '—'}</dd></div>
               <div><dt>Племенной статус</dt><dd>{breedingLabel(pet.breeding_status)}</dd></div>
               <div><dt>Место рождения</dt><dd>{pet.birth_place || '—'}</dd></div>
@@ -127,7 +127,6 @@ export function PetModal({
             ) : <p className="card-meta">Подтверждённых документов нет.</p>}
 
             <div className="modal-actions">
-              <Link to={`/pet/${pet.id}`} className="button secondary">Открыть страницу карточки</Link>
               {currentUserId !== pet.owner_id && (
                 <Button onClick={writeOwner}>Написать владельцу</Button>
               )}
@@ -159,7 +158,7 @@ export function PetModal({
                 <Button type="submit">Отправить</Button>
               </form>
             ) : (
-              <p className="card-meta">Чтобы оставить комментарий, <Link to="/auth">войдите</Link>.</p>
+              <p className="card-meta">Чтобы оставить комментарий, войдите через вкладку «Вход».</p>
             )}
             {error && <p className="error" role="status" aria-live="polite">{error}</p>}
           </div>

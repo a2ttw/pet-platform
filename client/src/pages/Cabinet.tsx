@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { auth, endpoints, type Dictionaries, type Pet } from '../api';
+import { auth, endpoints, type Dictionaries, type Pet, type PublicPet } from '../api';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Field } from '../components/Field';
-import { Link } from '../components/Link';
+import { Modal } from '../components/Modal';
+import { PetModal } from '../components/PetModal';
 
 const emptyForm = {
   name: '', breedId: '', regionId: '', sex: 'UNKNOWN', birthDate: '', color: '', weightKg: '',
@@ -58,6 +59,7 @@ export function Cabinet() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [view, setView] = useState<'cards' | 'table'>('cards');
+  const [selectedPet, setSelectedPet] = useState<PublicPet | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [newPhoto, setNewPhoto] = useState<File | undefined>();
   const [newDoc, setNewDoc] = useState<File | undefined>();
@@ -95,15 +97,15 @@ export function Cabinet() {
     setError(''); setNotice('');
   };
 
+  const openPublic = (petId: string) => {
+    endpoints.publicPet(petId).then(setSelectedPet).catch(fail);
+  };
+
   const submit = async () => {
     setError('');
     setNotice('');
     if (newDoc && (!docType || !docNumber)) {
       setError('Для документа укажите тип и номер');
-      return;
-    }
-    if (editingId && !form.breedId) {
-      setError('Выберите породу');
       return;
     }
     const payload: Record<string, unknown> = {
@@ -155,11 +157,14 @@ export function Cabinet() {
       </div>
 
       {showForm && (
-        <Card className="form form-wide cabinet-form">
-          <h2>{editingId ? 'Редактировать карточку' : 'Новая карточка питомца'}</h2>
+        <Modal
+          title={editingId ? 'Редактировать карточку' : 'Новая карточка питомца'}
+          onClose={() => setShowForm(false)}
+        >
+          <Card className="form form-wide cabinet-form">
           <p className="card-meta">Обязательны имя, порода и пол. Остальные сведения можно добавить позже.</p>
           <div className="cabinet-form-grid">
-            <Field id="pet-name" label="Имя">
+            <Field id="pet-name" label="Кличка / имя">
               <input id="pet-name" name="name" value={form.name} onChange={(e) => update({ name: e.target.value })} />
             </Field>
             <Field id="pet-sex" label="Пол">
@@ -268,7 +273,8 @@ export function Cabinet() {
             </Button>
             <Button variant="secondary" onClick={() => setShowForm(false)}>Отмена</Button>
           </div>
-        </Card>
+          </Card>
+        </Modal>
       )}
 
       <h2>Мои питомцы</h2>
@@ -303,7 +309,7 @@ export function Cabinet() {
                         return loadPets();
                       }).catch(fail)}>На модерацию</Button>
                     )}
-                    {pet.listing_status === 'PUBLISHED' && <Link to={`/pet/${pet.id}`}>Открыть анкету</Link>}
+                    {pet.listing_status === 'PUBLISHED' && <Button variant="secondary" onClick={() => openPublic(pet.id)}>Открыть анкету</Button>}
                   </div>
                 </div>
               </Card>
@@ -331,7 +337,7 @@ export function Cabinet() {
                       {pet.listing_status !== 'PENDING' && pet.listing_status !== 'PUBLISHED' && (
                         <Button onClick={() => endpoints.publishPet(pet.id).then(loadPets).catch(fail)}>На модерацию</Button>
                       )}
-                      {pet.listing_status === 'PUBLISHED' && <Link to={`/pet/${pet.id}`}>Открыть анкету</Link>}
+                      {pet.listing_status === 'PUBLISHED' && <Button variant="secondary" onClick={() => openPublic(pet.id)}>Открыть анкету</Button>}
                     </td>
                   </tr>
                 );
@@ -339,6 +345,9 @@ export function Cabinet() {
             </tbody>
           </table>
         </Card>
+      )}
+      {selectedPet && (
+        <PetModal pet={selectedPet} onClose={() => setSelectedPet(null)} onComment={setSelectedPet} />
       )}
     </>
   );
