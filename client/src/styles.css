@@ -333,6 +333,27 @@ textarea { min-height: 110px; resize: vertical; }
 .pet-admin-body h3 { margin: 0 0 var(--space-1); }
 .pet-admin-body p { margin: 0 0 var(--space-2); }
 .pet-admin-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-3); }
+.queue-card { position: relative; margin-bottom: var(--space-4); }
+.queue-head { display: flex; gap: var(--space-4); align-items: flex-start; padding-right: 48px; }
+.expand-toggle { position: absolute; top: var(--space-3); right: var(--space-3); display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.expand-toggle:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.expand-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s ease; }
+.expand-toggle.open svg { transform: rotate(180deg); }
+.queue-head img { width: 120px; height: 90px; object-fit: cover; border-radius: var(--radius-sm); flex: 0 0 auto; }
+.queue-head h3 { margin: 0 0 var(--space-1); }
+.queue-actions { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: var(--space-4); }
+.queue-actions p { margin: var(--space-2) 0 0; }
+.queue-details { border-top: 1px solid var(--color-border); margin-top: var(--space-4); padding-top: var(--space-2); }
+.queue-pet-data h4, .queue-verification h4, .queue-publish h4 { margin: var(--space-4) 0 var(--space-2); }
+.queue-publish { border-top: 1px solid var(--color-border); margin-top: var(--space-4); padding-top: var(--space-2); }
+.thumb-button { padding: 0; min-height: 0; border: 2px solid var(--color-border); border-radius: var(--radius-sm); background: none; cursor: pointer; overflow: hidden; }
+.thumb-button:hover { border-color: var(--color-accent); }
+.thumb-button img { display: block; }
+.photo-thumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.modal-main-photo { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--radius-sm); }
+.complaint-card { margin-bottom: var(--space-4); }
+.complaint-card h3 { margin-top: 0; }
+@media (max-width: 767px) { .queue-head { flex-direction: column; } }
 
 @media (max-width: 760px) {
   .modal-grid { grid-template-columns: 1fr; }

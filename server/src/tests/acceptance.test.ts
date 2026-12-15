@@ -22,6 +22,15 @@ async function makeUser(role = 'USER', confirmed = true) {
   return { id: user.rows[0].id, email, token: confirmed ? login.body.accessToken as string : null };
 }
 
+async function confirmTraits(petId: string) {
+  await pool.query(
+    `UPDATE verification SET comment_status = 'CONFIRMED', vaccination_status = 'CONFIRMED',
+       sterilization_status = 'CONFIRMED', training_status = 'CONFIRMED'
+      WHERE id = (SELECT verification_id FROM pet WHERE id = $1)`,
+    [petId],
+  );
+}
+
 async function createPet(token: string, breedId: string, name: string) {
   return request(app).post('/api/v1/pets').set('Authorization', `Bearer ${token}`)
     .send({ name, breedId, sex: 'FEMALE', color: 'чёрный', description: 'Тестовая анкета' });
@@ -86,6 +95,9 @@ describe('Таблица 2 — сценарии приёмки', () => {
       .set('Authorization', `Bearer ${owner.token!}`)
       .send({ fileId: doc.body.id, docTypeId: doctype.rows[0].id, docNumber: 'A-1' })).status).toBe(201);
 
+    await pool.query("UPDATE photos SET status = 'CONFIRMED' WHERE pet_id = $1", [petId]);
+    await pool.query("UPDATE vetdoc SET status = 'CONFIRMED' WHERE pet_id = $1", [petId]);
+    await confirmTraits(petId);
     expect((await request(app).post(`/api/v1/pets/${petId}/publish`).set('Authorization', `Bearer ${owner.token!}`)).status).toBe(200);
     const queue = await request(app).get('/api/v1/moderation/queue').set('Authorization', `Bearer ${admin.token}`);
     const listing = queue.body.find((l: { pet_name: string }) => l.pet_name === pet.body.name);
@@ -100,7 +112,7 @@ describe('Таблица 2 — сценарии приёмки', () => {
     expect(publicPet.body.document_status).toBe('CONFIRMED');
     expect(publicPet.body.photo_status).toBe('CONFIRMED');
     expect(publicPet.body.vaccination_status).toBeUndefined(); // служебный флаг наружу не уходит
-    expect(publicPet.body.documents.length).toBe(0); // документ ещё не подтверждён
+    expect(publicPet.body.documents.length).toBe(1); // подтверждённый документ виден публично
   });
 
   it('4. Фильтры каталога, поиск и время отклика', async () => {
@@ -109,6 +121,7 @@ describe('Таблица 2 — сценарии приёмки', () => {
     const breed = await pool.query<{ id: string }>("SELECT id FROM breed LIMIT 1");
     const name = `Поиск-${unique()}`;
     const pet = await createPet(owner.token!, breed.rows[0].id, name);
+    await confirmTraits(pet.body.id);
     await request(app).post(`/api/v1/pets/${pet.body.id}/publish`).set('Authorization', `Bearer ${owner.token!}`);
     const queue = await request(app).get('/api/v1/moderation/queue').set('Authorization', `Bearer ${admin.token}`);
     const listing = queue.body.find((l: { pet_name: string }) => l.pet_name === name);
@@ -135,6 +148,7 @@ describe('Таблица 2 — сценарии приёмки', () => {
     const admin = await makeUser('ADMIN');
     const breed = await pool.query<{ id: string }>("SELECT id FROM breed LIMIT 1");
     const pet = await createPet(a.token!, breed.rows[0].id, `Комент-${unique()}`);
+    await confirmTraits(pet.body.id);
     await request(app).post(`/api/v1/pets/${pet.body.id}/publish`).set('Authorization', `Bearer ${a.token!}`);
     const listing = (await request(app).get('/api/v1/moderation/queue').set('Authorization', `Bearer ${admin.token}`))
       .body.find((l: { pet_name: string }) => l.pet_name === pet.body.name);
@@ -178,6 +192,8 @@ describe('Таблица 2 — сценарии приёмки', () => {
     await request(app).post(`/api/v1/pets/${pet.body.id}/photos`)
       .set('Authorization', `Bearer ${owner.token!}`)
       .send({ fileId: uploaded.body.id, sortOrder: 0, isMain: true });
+    await pool.query("UPDATE photos SET status = 'CONFIRMED' WHERE pet_id = $1", [pet.body.id]);
+    await confirmTraits(pet.body.id);
     await request(app).post(`/api/v1/pets/${pet.body.id}/publish`).set('Authorization', `Bearer ${owner.token!}`);
     const listing = (await request(app).get('/api/v1/moderation/queue').set('Authorization', `Bearer ${admin.token}`))
       .body.find((l: { pet_name: string }) => l.pet_name === pet.body.name);

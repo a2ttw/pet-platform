@@ -246,13 +246,20 @@ export async function moderateListing(listingId: string, decision: 'PUBLISHED' |
     if (!updated.rowCount) throw notFound('Анкета не найдена или уже обработана');
     const petId = updated.rows[0].pet_id;
     if (decision === 'PUBLISHED') {
-      const media = await client.query<{ photos_pending: string; docs_pending: string }>(
-        `SELECT (SELECT count(*)::text FROM photos WHERE pet_id = $1::uuid AND status <> 'CONFIRMED') AS photos_pending,
-                (SELECT count(*)::text FROM vetdoc WHERE pet_id = $1::uuid AND status <> 'CONFIRMED') AS docs_pending`,
+      // Фото и документы проверяются отдельными действиями в очереди.
+      // Для публикации должны быть подтверждены остальные характеристики питомца.
+      const flags = await client.query<{ pending: string }>(
+        `SELECT count(*)::text AS pending
+           FROM verification
+          WHERE id = (SELECT verification_id FROM pet WHERE id = $1::uuid)
+            AND (comment_status <> 'CONFIRMED'
+              OR vaccination_status <> 'CONFIRMED'
+              OR sterilization_status <> 'CONFIRMED'
+              OR training_status <> 'CONFIRMED')`,
         [petId],
       );
-      if (Number(media.rows[0].photos_pending) || Number(media.rows[0].docs_pending)) {
-        throw badRequest('Сначала подтвердите все фотографии и ветеринарные документы');
+      if (Number(flags.rows[0].pending)) {
+        throw badRequest('Подтвердите все характеристики питомца во вкладке «Достоверность»');
       }
     }
     const owner = await client.query<{ owner_id: string }>('SELECT owner_id FROM pet WHERE id = $1', [petId]);
@@ -377,7 +384,7 @@ export async function addComment(listingId: string, authorId: string, text: stri
   if (owner.rowCount && owner.rows[0].owner_id !== authorId) {
     await pool.query(
       `INSERT INTO notification (user_id, type, title, text, link) VALUES ($1, 'COMMENT', 'Новый комментарий', $2, $3)`,
-      [owner.rows[0].owner_id, text.slice(0, 120), `/listing/${listingId}`],
+      [owner.rows[0].owner_id, text.slice(0, 120), '/catalog'],
     );
   }
   return { id: result.rows[0].id };

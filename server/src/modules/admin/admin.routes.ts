@@ -19,9 +19,38 @@ adminRouter.get(
     const p = paging.parse(req.query);
     const result = await pool.query(
       `SELECT u.id, u.email, u.name, u.status, r.name AS role, u.created_at,
+              u.email_confirmed_at,
               EXISTS (SELECT 1 FROM blacklist b WHERE b.user_id = u.id AND b.unblocked_at IS NULL) AS blocked
          FROM "user" u JOIN role r ON r.id = u.role_id
         ORDER BY u.created_at DESC LIMIT $1 OFFSET $2`,
+      [p.limit, (p.page - 1) * p.limit],
+    );
+    res.json(result.rows);
+  }),
+);
+
+adminRouter.get(
+  '/pets',
+  asyncRoute(async (req, res) => {
+    const p = z.object({
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(50).default(20),
+    }).parse(req.query);
+    const result = await pool.query(
+      `SELECT p.id, p.name, p.sex, p.owner_id, u.name AS owner,
+              b.name AS breed, s.name AS species,
+              v.photo_status, v.document_status, v.moderation_status, v.comment_status,
+              v.vaccination_status, v.sterilization_status, v.training_status,
+              (SELECT f.id FROM photos ph JOIN file f ON f.id = ph.file_id
+                WHERE ph.pet_id = p.id AND ph.is_main = true ORDER BY ph.sort_order LIMIT 1) AS photo_id,
+              l.status AS listing_status
+         FROM pet p
+         JOIN "user" u ON u.id = p.owner_id
+         JOIN breed b ON b.id = p.breed_id
+         JOIN species s ON s.id = b.species_id
+         LEFT JOIN verification v ON v.id = p.verification_id
+         LEFT JOIN listing l ON l.pet_id = p.id
+        ORDER BY p.created_at DESC LIMIT $1 OFFSET $2`,
       [p.limit, (p.page - 1) * p.limit],
     );
     res.json(result.rows);

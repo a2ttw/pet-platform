@@ -7,6 +7,15 @@ import { hashPassword } from '../common/security';
 const app = createApp();
 const unique = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
+async function confirmTraits(petId: string) {
+  await pool.query(
+    `UPDATE verification SET comment_status = 'CONFIRMED', vaccination_status = 'CONFIRMED',
+       sterilization_status = 'CONFIRMED', training_status = 'CONFIRMED'
+      WHERE id = (SELECT verification_id FROM pet WHERE id = $1)`,
+    [petId],
+  );
+}
+
 describe('API seam: /api/v1', () => {
   it('GET /health reports database up', async () => {
     const response = await request(app).get('/health');
@@ -71,6 +80,7 @@ describe('API seam: /api/v1', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ name: `Мурка-${unique()}`, breedId: breed.rows[0].id, sex: 'FEMALE' });
     expect(pet.status).toBe(201);
+    await confirmTraits(pet.body.id);
 
     const publish = await request(app)
       .post(`/api/v1/pets/${pet.body.id}/publish`)
@@ -99,5 +109,29 @@ describe('API seam: /api/v1', () => {
     expect(publicPet.body.name).toBe(pet.body.name);
 
     await pool.query('DELETE FROM "user" WHERE id = $1', [created.rows[0].id]);
+  });
+
+  it('не публикует анкету, пока характеристики не подтверждены', async () => {
+    const email = `gate-${unique()}@example.com`;
+    const hash = await hashPassword('password123');
+    const role = await pool.query<{ id: string }>("SELECT id FROM role WHERE name = 'ADMIN'");
+    const user = await pool.query<{ id: string }>(
+      `INSERT INTO "user" (email, role_id, password_hash, name, email_confirmed_at, consent_pd_at)
+       VALUES ($1,$2,$3,'Гейт',now(),now()) RETURNING id`,
+      [email, role.rows[0].id, hash],
+    );
+    const login = await request(app).post('/api/v1/auth/login').send({ email, password: 'password123' });
+    const token = login.body.accessToken;
+    const breed = await pool.query<{ id: string }>('SELECT id FROM breed LIMIT 1');
+    const pet = await request(app).post('/api/v1/pets').set('Authorization', `Bearer ${token}`)
+      .send({ name: `Гейт-${unique()}`, breedId: breed.rows[0].id, sex: 'UNKNOWN' });
+    await request(app).post(`/api/v1/pets/${pet.body.id}/publish`).set('Authorization', `Bearer ${token}`);
+    const queue = await request(app).get('/api/v1/moderation/queue').set('Authorization', `Bearer ${token}`);
+    const listing = queue.body.find((item: { pet_name: string }) => item.pet_name === pet.body.name);
+    const denied = await request(app).patch(`/api/v1/moderation/listings/${listing.id}`)
+      .set('Authorization', `Bearer ${token}`).send({ decision: 'PUBLISHED' });
+    expect(denied.status).toBe(400);
+    expect(denied.body.error).toContain('Достоверность');
+    await pool.query('DELETE FROM "user" WHERE id = $1', [user.rows[0].id]);
   });
 });

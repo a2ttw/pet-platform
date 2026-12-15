@@ -177,8 +177,15 @@ moderationRouter.get(
     const result = await pool.query(
       `SELECT l.id, l.status, l.title AS listing_title, l.created_at,
               p.id AS pet_id, p.name AS pet_name, b.name AS breed, s.name AS species,
-              u.name AS owner, v.photo_status, v.document_status, v.moderation_status,
-              (SELECT json_agg(json_build_object('id', f.id, 'sort', ph.sort_order, 'main', ph.is_main)
+              rg.name AS region, u.name AS owner,
+              p.sex, p.birth_date, p.weight_kg, p.size_category, p.height_cm, p.body_length_cm,
+              p.coat_type, p.color, p.is_vaccinated, p.is_sterilized, p.is_trained,
+              p.description, p.microchip_number, p.pedigree_number, p.title, p.awards,
+              p.health_notes, p.temperament, p.breeding_status, p.birth_place, p.breeder_name,
+              v.photo_status, v.document_status, v.moderation_status,
+              v.comment_status, v.vaccination_status, v.sterilization_status, v.training_status,
+              (SELECT json_agg(json_build_object('photoId', ph.id, 'fileId', f.id,
+                                                 'sort', ph.sort_order, 'main', ph.is_main)
                                ORDER BY ph.sort_order)
                  FROM photos ph JOIN file f ON f.id = ph.file_id WHERE ph.pet_id = p.id) AS photos,
               (SELECT json_agg(json_build_object('id', d.id, 'type', t.name, 'number', d.doc_number,
@@ -191,6 +198,7 @@ moderationRouter.get(
          JOIN "user" u ON u.id = p.owner_id
          JOIN breed b ON b.id = p.breed_id
          JOIN species s ON s.id = b.species_id
+          LEFT JOIN region rg ON rg.id = p.region_id
          LEFT JOIN verification v ON v.id = p.verification_id
         WHERE l.status IN ('PENDING', 'DRAFT') ORDER BY l.created_at
         LIMIT $1 OFFSET $2`,
@@ -387,7 +395,7 @@ complaintsRouter.patch(
       await client.query(
         `INSERT INTO notification (user_id, type, title, text, link)
          VALUES ($1, 'COMPLAINT_RESOLVED', 'Жалоба рассмотрена', $2, $3)`,
-        [row.complainant_id, input.resolution, `/complaints/${id}`],
+        [row.complainant_id, input.resolution, '/admin'],
       );
       await client.query('COMMIT');
     } catch (error) {
@@ -407,7 +415,13 @@ complaintsRouter.get(
     const paging = z.object({
       page: z.coerce.number().int().min(1).default(1),
       limit: z.coerce.number().int().min(1).max(50).default(20),
+      status: z.enum(['open', 'resolved', 'all']).default('open'),
     }).parse(req.query);
+    const statusWhere = paging.status === 'open'
+      ? `WHERE c.status IN ('NEW', 'IN_REVIEW')`
+      : paging.status === 'resolved'
+        ? `WHERE c.status IN ('RESOLVED', 'REJECTED')`
+        : '';
     const result = await pool.query(
       `SELECT c.*, u.name AS complainant,
               CASE c.target_type
@@ -427,7 +441,8 @@ complaintsRouter.get(
          LEFT JOIN comment co ON c.target_type = 'COMMENT' AND co.id = c.target_id
          LEFT JOIN "user" cu ON cu.id = co.author_id
          LEFT JOIN "user" tu ON c.target_type = 'USER' AND tu.id = c.target_id
-        ORDER BY c.created_at DESC LIMIT $1 OFFSET $2`,
+        ${statusWhere}
+         ORDER BY c.created_at DESC LIMIT $1 OFFSET $2`,
       [paging.limit, (paging.page - 1) * paging.limit],
     );
     res.json(result.rows);

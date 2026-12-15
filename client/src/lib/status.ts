@@ -8,6 +8,26 @@ export const STATUS_LABEL: Record<string, string> = {
   HIDDEN: 'Скрыт',
 };
 
+export const AUDIT_ACTION_LABELS: Record<string, string> = {
+  VERIFICATION_SET: 'Изменены статусы достоверности',
+  LISTING_MODERATED: 'Анкета промодерирована',
+  PHOTO_MODERATED: 'Фотография промодерирована',
+  VETDOC_MODERATED: 'Ветеринарный документ промодерирован',
+  COMPLAINT_RESOLVED: 'Жалоба обработана',
+  USER_BLOCKED: 'Пользователь заблокирован',
+  USER_UNBLOCKED: 'Пользователь разблокирован',
+};
+
+export const AUDIT_ENTITY_LABELS: Record<string, string> = {
+  PET: 'Питомец',
+  LISTING: 'Анкета',
+  PHOTO: 'Фотография',
+  VETDOC: 'Ветеринарный документ',
+  COMPLAINT: 'Жалоба',
+  USER: 'Пользователь',
+  VERIFICATION: 'Достоверность',
+};
+
 export const BREEDING_LABELS: Record<string, string> = {
   NONE: 'Не указан',
   FOR_BREEDING: 'Для разведения',

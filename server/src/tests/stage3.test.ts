@@ -96,6 +96,36 @@ describe('Этап 3: взаимодействие и модерация', () =>
     expect(notes.body.some((n: { type: string }) => n.type === 'COMPLAINT_RESOLVED')).toBe(true);
   });
 
+  it('фильтр жалоб разделяет выполненные и невыполненные', async () => {
+    const complainant = await makeUser();
+    const target = await makeUser();
+    const admin = await makeUser('ADMIN');
+    const created = await request(app).post('/api/v1/complaints')
+      .set('Authorization', `Bearer ${complainant.token}`)
+      .send({ reason: 'SPAM', targetType: 'USER', targetId: target.id, text: 'Фильтр: новая жалоба' });
+    expect(created.status).toBe(201);
+    const id = created.body.id as string;
+
+    const open = await request(app).get('/api/v1/complaints?status=open')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(open.body.some((c: { id: string }) => c.id === id)).toBe(true);
+    const resolvedBefore = await request(app).get('/api/v1/complaints?status=resolved')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(resolvedBefore.body.some((c: { id: string }) => c.id === id)).toBe(false);
+
+    const decision = await request(app).patch(`/api/v1/complaints/${id}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ decision: 'RESOLVED', action: 'NONE', resolution: 'Проверено' });
+    expect(decision.status).toBe(200);
+
+    const openAfter = await request(app).get('/api/v1/complaints?status=open')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(openAfter.body.some((c: { id: string }) => c.id === id)).toBe(false);
+    const resolvedAfter = await request(app).get('/api/v1/complaints?status=resolved')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(resolvedAfter.body.some((c: { id: string }) => c.id === id)).toBe(true);
+  });
+
   it('админские маршруты закрыты для обычного пользователя', async () => {
     const user = await makeUser();
     const admin = await makeUser('ADMIN');

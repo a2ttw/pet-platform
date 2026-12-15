@@ -1,146 +1,409 @@
 import { useEffect, useState } from 'react';
 import {
-  endpoints, type AdminUser, type AuditEntry, type Complaint, type DictionaryItem, type Listing, type Pet,
+  endpoints,
+  type AdminUser,
+  type AuditEntry,
+  type Complaint,
+  type DictionaryItem,
+  type Listing,
+  type Pet,
 } from '../api';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Field } from '../components/Field';
-import { STATUS_LABEL } from '../lib/status';
+import { Modal } from '../components/Modal';
+import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS, STATUS_LABEL, breedingLabel } from '../lib/status';
 
-type Tab = 'queue' | 'verification' | 'complaints' | 'users' | 'dictionaries' | 'audit';
-const FLAGS = ['documentStatus', 'photoStatus', 'moderationStatus', 'commentStatus', 'vaccinationStatus', 'sterilizationStatus', 'trainingStatus'];
+const formatDate = (value: string | null) => value
+  ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long' }).format(new Date(value))
+  : '—';
+const SEX_LABELS: Record<string, string> = { MALE: 'Мужской', FEMALE: 'Женский', UNKNOWN: 'Не указан' };
+const SIZE_LABELS: Record<string, string> = { SMALL: 'Мелкий', MEDIUM: 'Средний', LARGE: 'Крупный' };
+const yesNo = (value: boolean) => value ? 'Да' : 'Нет';
+
+type Tab = 'moderation' | 'verification' | 'complaints' | 'users' | 'dictionaries' | 'audit';
+
+const DICT_TYPES = [
+  ['species', 'Виды животных'],
+  ['breeds', 'Породы'],
+  ['regions', 'Регионы'],
+  ['document-types', 'Типы документов'],
+  ['complaint-reasons', 'Причины жалоб (фиксированный список)'],
+] as const;
+
+const FLAG_FIELDS = [
+  ['photoStatus', 'Фотографии'],
+  ['documentStatus', 'Документы'],
+  ['commentStatus', 'Комментарии'],
+  ['vaccinationStatus', 'Прививки'],
+  ['sterilizationStatus', 'Стерилизация'],
+  ['trainingStatus', 'Дрессировка'],
+] as const;
 const STATUS_VALUES = ['PENDING', 'CONFIRMED', 'REJECTED'];
-const DICT_TYPES = ['species', 'breeds', 'regions', 'document-types'];
+
+const REASON_LABELS: Record<string, string> = {
+  INACCURATE_DATA: 'Недостоверные сведения',
+  FAKE_DOCUMENT: 'Поддельный документ',
+  PHOTO_MISMATCH: 'Фото не соответствует питомцу',
+  OFFENSIVE_CONTENT: 'Оскорбительное содержимое',
+  SPAM: 'Спам',
+  OTHER: 'Другое',
+};
 
 export function Admin() {
-  const [tab, setTab] = useState<Tab>('queue');
+  const [tab, setTab] = useState<Tab>('moderation');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [queue, setQueue] = useState<Listing[]>([]);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [queueFlags, setQueueFlags] = useState<Record<string, Record<string, string>>>({});
   const [pets, setPets] = useState<Pet[]>([]);
   const [petId, setPetId] = useState('');
   const [flags, setFlags] = useState<Record<string, string>>({});
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [complaintFilter, setComplaintFilter] = useState<'open' | 'resolved' | 'all'>('open');
+  const [complaintForms, setComplaintForms] = useState<Record<string, { decision: string; action: string; resolution: string }>>({});
+  const [complaintErrors, setComplaintErrors] = useState<Record<string, string>>({});
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
-  const [dictType, setDictType] = useState(DICT_TYPES[0]);
+  const [dictType, setDictType] = useState<string>('species');
   const [dictItems, setDictItems] = useState<DictionaryItem[]>([]);
   const [dictName, setDictName] = useState('');
+  const [dictSpecies, setDictSpecies] = useState('');
+  const [allSpecies, setAllSpecies] = useState<DictionaryItem[]>([]);
+  const [media, setMedia] = useState<{ fileId: string; title: string } | null>(null);
+
+  const flagsFromListing = (item: Listing): Record<string, string> => ({
+    photoStatus: item.photo_status,
+    documentStatus: item.document_status,
+    commentStatus: item.comment_status,
+    vaccinationStatus: item.vaccination_status,
+    sterilizationStatus: item.sterilization_status,
+    trainingStatus: item.training_status,
+  });
 
   const fail = (e: Error) => setError(e.message);
-  const loadQueue = () => endpoints.queue().then(setQueue).catch(fail);
+  const loadQueue = () => endpoints.queue().then((items) => {
+    setQueue(items);
+    setQueueFlags(Object.fromEntries(items.map((item) => [item.id, flagsFromListing(item)])));
+  }).catch(fail);
+  const loadPets = () => endpoints.adminPets().then((items) => {
+    setPets(items);
+    if (items[0]) setPetId((current) => current || items[0].id);
+  }).catch(fail);
+  const loadComplaints = (status: 'open' | 'resolved' | 'all' = complaintFilter) =>
+    endpoints.complaints(status).then(setComplaints).catch(fail);
+  const loadUsers = () => endpoints.adminUsers().then(setUsers).catch(fail);
+  const loadAudit = () => endpoints.adminAudit().then(setAudit).catch(fail);
+  const loadDict = (type: string) => endpoints.adminDictionary(type).then(setDictItems).catch(fail);
 
-  useEffect(() => { loadQueue(); }, []);
+  useEffect(() => {
+    loadQueue();
+    loadPets();
+    endpoints.dictionaries().then((d) => setAllSpecies(d.species)).catch(fail);
+  }, []);
 
   const loadTab = (next: Tab) => {
     setTab(next);
-    setError('');
-    if (next === 'queue') loadQueue();
-    if (next === 'verification') endpoints.pets().then((items) => { setPets(items); if (items[0]) setPetId(items[0].id); }).catch(fail);
-    if (next === 'complaints') endpoints.complaints().then(setComplaints).catch(fail);
-    if (next === 'users') endpoints.adminUsers().then(setUsers).catch(fail);
-    if (next === 'audit') endpoints.adminAudit().then(setAudit).catch(fail);
-    if (next === 'dictionaries') endpoints.adminDictionary(dictType).then(setDictItems).catch(fail);
+    setError(''); setNotice('');
+    if (next === 'moderation') loadQueue();
+    if (next === 'verification') loadPets();
+    if (next === 'complaints') loadComplaints();
+    if (next === 'users') loadUsers();
+    if (next === 'audit') loadAudit();
+    if (next === 'dictionaries') loadDict(dictType);
+  };
+
+  useEffect(() => {
+    const pet = pets.find((item) => item.id === petId);
+    if (!pet) return;
+    setFlags({
+      photoStatus: pet.photo_status,
+      documentStatus: pet.document_status,
+      commentStatus: pet.comment_status,
+      vaccinationStatus: pet.vaccination_status,
+      sterilizationStatus: pet.sterilization_status,
+      trainingStatus: pet.training_status,
+    });
+  }, [petId, pets]);
+
+  const saveFlags = () => {
+    endpoints.setVerification(petId, flags)
+      .then(() => { setNotice('Статусы сохранены.'); loadPets(); loadQueue(); })
+      .catch(fail);
+  };
+
+  const saveQueueFlags = (listingId: string, petIdValue: string) => {
+    endpoints.setVerification(petIdValue, queueFlags[listingId] || {})
+      .then(() => { setNotice('Статусы сохранены.'); loadQueue(); loadPets(); })
+      .catch(fail);
+  };
+
+  const changeComplaintFilter = (status: 'open' | 'resolved' | 'all') => {
+    setComplaintFilter(status);
+    setComplaintErrors({});
+    loadComplaints(status);
+  };
+
+  const resolveComplaint = (id: string) => {
+    const form = complaintForms[id] || { decision: 'RESOLVED', action: 'NONE', resolution: '' };
+    if (!form.resolution.trim()) {
+      setComplaintErrors({ ...complaintErrors, [id]: 'Укажите обоснование решения' });
+      return;
+    }
+    endpoints.resolveComplaint(id, form)
+      .then(() => {
+        setComplaintErrors(({ [id]: _removed, ...rest }) => rest);
+        setNotice('Решение сохранено.');
+        loadComplaints();
+        loadAudit();
+      })
+      .catch((e: Error) => setComplaintErrors({ ...complaintErrors, [id]: e.message }));
+  };
+
+  const addDictItem = () => {
+    const payload: { name: string; speciesId?: string } = { name: dictName };
+    if (dictType === 'breeds') payload.speciesId = dictSpecies;
+    endpoints.createDictionaryItem(dictType, payload)
+      .then(() => { setDictName(''); setDictSpecies(''); return loadDict(dictType); })
+      .then(() => setNotice('Запись справочника добавлена.'))
+      .catch(fail);
   };
 
   return (
     <>
       <h1>Панель администратора</h1>
       <div className="filters">
-        {(['queue', 'verification', 'complaints', 'users', 'dictionaries', 'audit'] as Tab[]).map((item) => (
+        {(['moderation', 'verification', 'complaints', 'users', 'dictionaries', 'audit'] as Tab[]).map((item) => (
           <Button key={item} variant={tab === item ? 'primary' : 'secondary'} onClick={() => loadTab(item)}>
-            {{ queue: 'Очередь', verification: 'Достоверность', complaints: 'Жалобы', users: 'Пользователи', dictionaries: 'Справочники', audit: 'Журнал' }[item]}
+            {{ moderation: 'Модерация', verification: 'Достоверность', complaints: 'Жалобы', users: 'Пользователи', dictionaries: 'Справочники', audit: 'Журнал' }[item]}
           </Button>
         ))}
       </div>
       {error && <p className="error" role="status" aria-live="polite">{error}</p>}
+      {notice && <p className="notice" role="status" aria-live="polite">{notice}</p>}
 
-      {tab === 'queue' && (
+      {tab === 'moderation' && (
         <>
-          <h2>Очередь модерации</h2>
-          {queue.length ? (
-            <table className="table">
-              <thead><tr><th>Анкета</th><th>Владелец</th><th>Статус</th><th>Решение</th></tr></thead>
-              <tbody>
-                {queue.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.title}</td><td>{item.owner}</td><td>{item.status}</td>
-                    <td>
-                      <Button onClick={() => endpoints.moderate(item.id, 'PUBLISHED').then(loadQueue).catch(fail)}>Опубликовать</Button>{' '}
-                      <Button variant="danger" onClick={() => {
-                        if (window.confirm('Отклонить анкету?')) {
-                          endpoints.moderate(item.id, 'REJECTED', 'Недостоверные сведения').then(loadQueue).catch(fail);
-                        }
-                      }}>Отклонить</Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : <p className="card-meta">Очередь пуста.</p>}
+          <h2>Анкеты на модерации</h2>
+          <p className="card-meta">Раскройте анкету, чтобы проверить фото, документы и все характеристики в одном месте, затем публикуйте или отклоняйте.</p>
+          {queue.length ? queue.map((item) => {
+            const photos = item.photos || [];
+            return (
+              <Card key={item.id} className="queue-card">
+                <div className="queue-head">
+                  {photos[0] && (
+                    <button type="button" className="thumb-button" onClick={() => setMedia({ fileId: photos[0].fileId, title: `${item.pet_name} — фото 1` })}>
+                      <img src={`/api/v1/files/${photos[0].fileId}/content`} alt={item.pet_name} width={120} height={90} />
+                    </button>
+                  )}
+                  <div>
+                    <h3>{item.pet_name} · {item.species} · {item.breed}</h3>
+                    <p className="card-meta">Владелец: {item.owner} · Статус анкеты: {STATUS_LABEL[item.status] || item.status}</p>
+                    <p><Badge status={item.photo_status} /> <Badge status={item.document_status} /> <Badge status={item.moderation_status} /></p>
+                    <button type="button"
+                      className={`expand-toggle${expanded[item.id] ? ' open' : ''}`}
+                      aria-label={expanded[item.id] ? 'Свернуть анкету' : 'Раскрыть анкету'}
+                      aria-expanded={!!expanded[item.id]}
+                      onClick={() => setExpanded({ ...expanded, [item.id]: !expanded[item.id] })}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                    </button>
+                  </div>
+                </div>
+
+                {expanded[item.id] && <div className="queue-details">
+                <div className="queue-actions">
+                  <div>
+                    <strong>Фотографии</strong>
+                    {photos.length ? (
+                      <div className="photo-thumbs">
+                        {photos.map((photo, index) => (
+                          <button key={photo.photoId} type="button" className="thumb-button"
+                            onClick={() => setMedia({ fileId: photo.fileId, title: `${item.pet_name} — фото ${index + 1}` })}>
+                            <img src={`/api/v1/files/${photo.fileId}/content`} alt={`${item.pet_name}, фото ${index + 1}`} width={80} height={60} />
+                          </button>
+                        ))}
+                      </div>
+                    ) : <p className="card-meta">Фотографий нет.</p>}
+                    {photos.map((photo) => (
+                      <p key={photo.photoId} className="card-meta">
+                        <Button variant="secondary" onClick={() => endpoints.moderatePhoto(photo.photoId, 'CONFIRMED').then(loadQueue).catch(fail)}>Подтвердить фото</Button>{' '}
+                        <Button variant="danger" onClick={() => endpoints.moderatePhoto(photo.photoId, 'REJECTED').then(loadQueue).catch(fail)}>Отклонить</Button>
+                      </p>
+                    ))}
+                  </div>
+
+                  <div>
+                    <strong>Ветеринарные документы</strong>
+                    {item.documents?.length ? item.documents.map((doc) => (
+                      <p key={doc.id} className="card-meta">
+                        <button type="button" className="link-button" onClick={() => setMedia({ fileId: doc.fileId, title: `${doc.type} №${doc.number}` })}>
+                          {doc.type} №{doc.number}
+                        </button> · <Badge status={doc.status} />{' '}
+                        <Button variant="secondary" onClick={() => endpoints.moderateDocument(doc.id, 'CONFIRMED').then(loadQueue).catch(fail)}>Подтвердить</Button>{' '}
+                        <Button variant="danger" onClick={() => endpoints.moderateDocument(doc.id, 'REJECTED').then(loadQueue).catch(fail)}>Отклонить</Button>
+                      </p>
+                    )) : <p className="card-meta">Документов нет.</p>}
+                  </div>
+                </div>
+
+                <div className="queue-pet-data">
+                  <h4>Все сведения о питомце</h4>
+                  <dl className="facts">
+                    <div><dt>Кличка / имя</dt><dd>{item.pet_name}</dd></div>
+                    <div><dt>Вид / порода</dt><dd>{item.species} · {item.breed}</dd></div>
+                    <div><dt>Регион</dt><dd>{item.region || '—'}</dd></div>
+                    <div><dt>Пол</dt><dd>{SEX_LABELS[item.sex] || item.sex}</dd></div>
+                    <div><dt>Дата рождения</dt><dd>{formatDate(item.birth_date)}</dd></div>
+                    <div><dt>Вес</dt><dd>{item.weight_kg ? `${item.weight_kg} кг` : '—'}</dd></div>
+                    <div><dt>Размер</dt><dd>{item.size_category ? SIZE_LABELS[item.size_category] || item.size_category : '—'}</dd></div>
+                    <div><dt>Высота в холке</dt><dd>{item.height_cm ? `${item.height_cm} см` : '—'}</dd></div>
+                    <div><dt>Длина тела</dt><dd>{item.body_length_cm ? `${item.body_length_cm} см` : '—'}</dd></div>
+                    <div><dt>Тип шерсти</dt><dd>{item.coat_type || '—'}</dd></div>
+                    <div><dt>Окрас</dt><dd>{item.color || '—'}</dd></div>
+                    <div><dt>Прививки</dt><dd>{yesNo(item.is_vaccinated)}</dd></div>
+                    <div><dt>Стерилизация</dt><dd>{yesNo(item.is_sterilized)}</dd></div>
+                    <div><dt>Дрессировка</dt><dd>{yesNo(item.is_trained)}</dd></div>
+                    <div><dt>Микрочип</dt><dd>{item.microchip_number || '—'}</dd></div>
+                    <div><dt>Родословная</dt><dd>{item.pedigree_number || '—'}</dd></div>
+                    <div><dt>Титул / звание</dt><dd>{item.title || '—'}</dd></div>
+                    <div><dt>Награды</dt><dd>{item.awards || '—'}</dd></div>
+                    <div><dt>Темперамент</dt><dd>{item.temperament || '—'}</dd></div>
+                    <div><dt>Племенной статус</dt><dd>{breedingLabel(item.breeding_status)}</dd></div>
+                    <div><dt>Место рождения</dt><dd>{item.birth_place || '—'}</dd></div>
+                    <div><dt>Заводчик</dt><dd>{item.breeder_name || '—'}</dd></div>
+                  </dl>
+                  {item.description && <p><strong>Описание:</strong> {item.description}</p>}
+                  {item.health_notes && <p><strong>Заметки о здоровье:</strong> {item.health_notes}</p>}
+                </div>
+
+                <div className="queue-verification">
+                  <h4>Достоверность сведений</h4>
+                  <div className="form-row">
+                    {FLAG_FIELDS.map(([key, label]) => (
+                      <Field key={key} id={`qflag-${item.id}-${key}`} label={label}>
+                        <select id={`qflag-${item.id}-${key}`} value={queueFlags[item.id]?.[key] || 'PENDING'}
+                          onChange={(e) => setQueueFlags({ ...queueFlags, [item.id]: { ...queueFlags[item.id], [key]: e.target.value } })}>
+                          {STATUS_VALUES.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}</option>)}
+                        </select>
+                      </Field>
+                    ))}
+                  </div>
+                  <Button variant="secondary" onClick={() => saveQueueFlags(item.id, item.pet_id)}>Сохранить статусы</Button>
+                </div>
+
+                <div className="queue-publish">
+                  <h4>Модерация анкеты</h4>
+                  <p className="card-meta">Публикация станет доступна после подтверждения всех характеристик и документов выше.</p>
+                  <p>
+                    <Button onClick={() => endpoints.moderate(item.id, 'PUBLISHED').then(loadQueue).catch(fail)}>Опубликовать</Button>{' '}
+                    <Button variant="danger" onClick={() => {
+                      const reason = window.prompt('Причина отклонения анкеты');
+                      if (reason) endpoints.moderate(item.id, 'REJECTED', reason).then(loadQueue).catch(fail);
+                    }}>Отклонить</Button>
+                  </p>
+                </div>
+                </div>}
+              </Card>
+            );
+          }) : <p className="card-meta">Анкет на модерации нет.</p>}
         </>
       )}
 
       {tab === 'verification' && (
-        <Card className="form">
-          <h2>Статусы достоверности</h2>
+        <Card className="form form-wide">
+          <h2>Достоверность сведений</h2>
+          <p className="card-meta">Статусы можно менять вручную для любого питомца. Для анкет на модерации те же статусы доступны внутри карточки во вкладке «Модерация».</p>
           <Field id="verify-pet" label="Питомец">
             <select id="verify-pet" value={petId} onChange={(e) => setPetId(e.target.value)}>
-              {pets.map((pet) => <option key={pet.id} value={pet.id}>{pet.name}</option>)}
+              {pets.map((pet) => <option key={pet.id} value={pet.id}>{pet.name} — {pet.owner}</option>)}
             </select>
           </Field>
-          {FLAGS.map((flag) => (
-            <Field key={flag} id={`flag-${flag}`} label={flag}>
-              <select id={`flag-${flag}`} value={flags[flag] || 'PENDING'} onChange={(e) => setFlags({ ...flags, [flag]: e.target.value })}>
+          {FLAG_FIELDS.map(([key, label]) => (
+            <Field key={key} id={`flag-${key}`} label={label}>
+              <select id={`flag-${key}`} value={flags[key] || 'PENDING'} onChange={(e) => setFlags({ ...flags, [key]: e.target.value })}>
                 {STATUS_VALUES.map((value) => <option key={value} value={value}>{STATUS_LABEL[value]}</option>)}
               </select>
             </Field>
           ))}
-          <Button disabled={!petId} onClick={() => endpoints.setVerification(petId, flags).then(() => setError('')).catch(fail)}>
-            Сохранить статусы
-          </Button>
+          <p className="card-meta">Модерация анкеты: <Badge status={pets.find((p) => p.id === petId)?.moderation_status || null} /> (ставится решением в модерации)</p>
+          <Button disabled={!petId} onClick={saveFlags}>Сохранить статусы</Button>
         </Card>
       )}
 
       {tab === 'complaints' && (
         <>
           <h2>Жалобы</h2>
-          {complaints.length ? complaints.map((item) => (
-            <Card key={item.id}>
-              <h3>{item.reason} · {item.status}</h3>
-              <p>{item.text}</p>
-              <p className="card-meta">От: {item.complainant} · цель: {item.target_type} · {new Intl.DateTimeFormat('ru-RU').format(new Date(item.created_at))}</p>
-              <Button onClick={() => endpoints.resolveComplaint(item.id, { decision: 'RESOLVED', action: 'NONE', resolution: 'Жалоба рассмотрена' }).then(() => loadTab('complaints')).catch(fail)}>
-                Принять
-              </Button>{' '}
-              <Button variant="danger" onClick={() => {
-                const action = item.target_type === 'LISTING' ? 'HIDE_LISTING' : item.target_type === 'COMMENT' ? 'HIDE_COMMENT' : 'BLOCK_USER';
-                if (window.confirm('Применить решение по жалобе?')) {
-                  endpoints.resolveComplaint(item.id, { decision: 'RESOLVED', action, resolution: 'Нарушение подтверждено' })
-                    .then(() => loadTab('complaints')).catch(fail);
-                }
-              }}>Нарушение подтверждено</Button>
-            </Card>
-          )) : <p className="card-meta">Жалоб нет.</p>}
+          <div className="filters">
+            {([['open', 'Невыполненные'], ['resolved', 'Выполненные'], ['all', 'Все']] as const).map(([value, label]) => (
+              <Button key={value} variant={complaintFilter === value ? 'primary' : 'secondary'} onClick={() => changeComplaintFilter(value)}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          {complaints.length ? complaints.map((item) => {
+            const form = complaintForms[item.id] || { decision: 'RESOLVED', action: 'NONE', resolution: '' };
+            const processed = item.status === 'RESOLVED' || item.status === 'REJECTED';
+            return (
+              <Card key={item.id} className="complaint-card">
+                <h3>{REASON_LABELS[item.reason] || item.reason}</h3>
+                <p><strong>Жалобщик:</strong> {item.complainant}</p>
+                <p><strong>Цель:</strong> {item.target_label || '—'} · {item.target_subject || '—'}{item.target_status ? ` · ${item.target_status}` : ''}</p>
+                <p><strong>Текст жалобы:</strong> {item.text}</p>
+                {processed && <p className="card-meta">Жалоба обработана</p>}
+                {item.resolution && <p><strong>Решение:</strong> {item.resolution}</p>}
+                {processed ? null : <>
+                <div className="form-row">
+                  <Field id={`decision-${item.id}`} label="Решение">
+                    <select id={`decision-${item.id}`} value={form.decision}
+                      onChange={(e) => setComplaintForms({ ...complaintForms, [item.id]: { ...form, decision: e.target.value } })}>
+                      <option value="RESOLVED">Жалоба обоснована</option>
+                      <option value="REJECTED">Отклонить жалобу</option>
+                    </select>
+                  </Field>
+                  <Field id={`action-${item.id}`} label="Действие">
+                    <select id={`action-${item.id}`} value={form.action}
+                      onChange={(e) => setComplaintForms({ ...complaintForms, [item.id]: { ...form, action: e.target.value } })}>
+                      <option value="NONE">Без воздействия</option>
+                      <option value="HIDE_LISTING">Скрыть публикацию</option>
+                      <option value="HIDE_COMMENT">Скрыть комментарий</option>
+                      <option value="BLOCK_USER">Заблокировать пользователя</option>
+                    </select>
+                  </Field>
+                </div>
+                <Field id={`resolution-${item.id}`} label="Обоснование решения">
+                  <textarea id={`resolution-${item.id}`} value={form.resolution}
+                    onChange={(e) => {
+                      setComplaintForms({ ...complaintForms, [item.id]: { ...form, resolution: e.target.value } });
+                      if (complaintErrors[item.id]) setComplaintErrors(({ [item.id]: _removed, ...rest }) => rest);
+                    }} />
+                </Field>
+                {complaintErrors[item.id] && <p className="error" role="alert">{complaintErrors[item.id]}</p>}
+                <Button onClick={() => resolveComplaint(item.id)}>Применить решение</Button>
+                </>}
+              </Card>
+            );
+          }) : <p className="card-meta">Жалоб нет.</p>}
         </>
       )}
 
       {tab === 'users' && (
-        <>
-          <h2>Пользователи</h2>
+        <Card className="pets-table-card">
           <table className="table">
-            <thead><tr><th>Имя</th><th>Email</th><th>Роль</th><th>Статус</th><th>Действие</th></tr></thead>
+            <thead><tr><th>Имя</th><th>Email</th><th>Роль</th><th>Доступ</th><th>Email подтверждён</th><th>Действие</th></tr></thead>
             <tbody>
               {users.map((user) => (
                 <tr key={user.id}>
                   <td>{user.name}</td><td>{user.email}</td><td>{user.role}</td>
-                  <td><Badge status={user.blocked ? 'REJECTED' : 'CONFIRMED'} /></td>
+                  <td>{user.status === 'ACTIVE' ? 'Активен' : user.status === 'BLOCKED' ? 'Заблокирован' : user.status}</td>
+                  <td>{user.email_confirmed_at ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short' }).format(new Date(user.email_confirmed_at)) : 'Нет'}</td>
                   <td>
                     {user.blocked
-                      ? <Button onClick={() => endpoints.unblockUser(user.id).then(() => loadTab('users')).catch(fail)}>Разблокировать</Button>
+                      ? <Button onClick={() => endpoints.unblockUser(user.id).then(loadUsers).catch(fail)}>Разблокировать</Button>
                       : <Button variant="danger" onClick={() => {
                         if (window.confirm(`Заблокировать ${user.name}?`)) {
-                          endpoints.blockUser(user.id, 'Нарушение правил площадки').then(() => loadTab('users')).catch(fail);
+                          endpoints.blockUser(user.id, 'Нарушение правил площадки').then(loadUsers).catch(fail);
                         }
                       }}>Заблокировать</Button>}
                   </td>
@@ -148,48 +411,75 @@ export function Admin() {
               ))}
             </tbody>
           </table>
-        </>
+        </Card>
       )}
 
       {tab === 'dictionaries' && (
-        <Card className="form">
+        <Card className="form form-wide">
           <h2>Справочники</h2>
-          <Field id="dict-type" label="Тип">
-            <select id="dict-type" value={dictType} onChange={(e) => { setDictType(e.target.value); endpoints.adminDictionary(e.target.value).then(setDictItems).catch(fail); }}>
-              {DICT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-            </select>
-          </Field>
-          <Field id="dict-name" label="Новое значение">
-            <input id="dict-name" value={dictName} onChange={(e) => setDictName(e.target.value)} />
-          </Field>
-          <Button onClick={() => endpoints.createDictionaryItem(dictType, { name: dictName }).then(() => { setDictName(''); return endpoints.adminDictionary(dictType); }).then(setDictItems).catch(fail)}>
-            Добавить
-          </Button>
-          <ul>
-            {dictItems.map((item) => (
-              <li key={item.id}>{item.name}{' '}
-                <Button variant="secondary" onClick={() => endpoints.deleteDictionaryItem(dictType, item.id).then(() => endpoints.adminDictionary(dictType)).then(setDictItems).catch(fail)}>Удалить</Button>
-              </li>
-            ))}
-          </ul>
+          <div className="form-row">
+            <Field id="dict-type" label="Справочник">
+              <select id="dict-type" value={dictType} onChange={(e) => { setDictType(e.target.value); loadDict(e.target.value); }}>
+                {DICT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </Field>
+            {dictType !== 'complaint-reasons' && (
+              <>
+                <Field id="dict-name" label="Новое значение">
+                  <input id="dict-name" value={dictName} onChange={(e) => setDictName(e.target.value)} />
+                </Field>
+                {dictType === 'breeds' && (
+                  <Field id="dict-species" label="Вид животного">
+                    <select id="dict-species" value={dictSpecies} onChange={(e) => setDictSpecies(e.target.value)}>
+                      <option value="">Выберите вид</option>
+                      {allSpecies.map((species) => <option key={species.id} value={species.id}>{species.name}</option>)}
+                    </select>
+                  </Field>
+                )}
+              </>
+            )}
+          </div>
+          {dictType !== 'complaint-reasons' && (
+            <Button disabled={!dictName || (dictType === 'breeds' && !dictSpecies)} onClick={addDictItem}>Добавить</Button>
+          )}
+          <p className="card-meta">Всего: {dictItems.length}</p>
+          <table className="table">
+            <thead><tr><th>Название</th><th>Вид</th><th>Используется</th><th>{''}</th></tr></thead>
+            <tbody>
+              {dictItems.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.name}</td><td>{item.species || '—'}</td><td>{item.usage_count ?? 0}</td>
+                  <td>{!item.fixed && <Button variant="danger" onClick={() => endpoints.deleteDictionaryItem(dictType, item.id).then(() => loadDict(dictType)).catch(fail)}>Удалить</Button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </Card>
       )}
 
       {tab === 'audit' && (
-        <>
-          <h2>Журнал действий</h2>
+        <Card className="pets-table-card">
           <table className="table">
             <thead><tr><th>Дата</th><th>Пользователь</th><th>Действие</th><th>Объект</th></tr></thead>
             <tbody>
               {audit.map((entry) => (
                 <tr key={entry.id}>
                   <td>{new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(entry.created_at))}</td>
-                  <td>{entry.user}</td><td>{entry.action}</td><td>{entry.entity_type}</td>
+                  <td>{entry.user}</td>
+                  <td>{AUDIT_ACTION_LABELS[entry.action] || entry.action}</td>
+                  <td>{AUDIT_ENTITY_LABELS[entry.entity_type] || entry.entity_type}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </>
+        </Card>
+      )}
+
+      {media && (
+        <Modal title={media.title} onClose={() => setMedia(null)}>
+          <img className="modal-main-photo" src={`/api/v1/files/${media.fileId}/content`} alt={media.title} width={900} height={675} />
+          <p><a href={`/api/v1/files/${media.fileId}/content`} target="_blank" rel="noreferrer">Открыть файл в новой вкладке</a></p>
+        </Modal>
       )}
     </>
   );

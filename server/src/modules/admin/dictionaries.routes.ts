@@ -39,15 +39,30 @@ const parseType = (value: string): DictType => {
 };
 
 const listSql: Record<DictType, string> = {
-  species: 'SELECT id, name FROM species ORDER BY name',
-  breeds: 'SELECT b.id, b.name, b.species_id, s.name AS species FROM breed b JOIN species s ON s.id = b.species_id ORDER BY s.name, b.name',
-  regions: 'SELECT id, name FROM region ORDER BY name',
-  'document-types': 'SELECT id, name FROM doctype ORDER BY name',
+  species: `SELECT s.id, s.name,
+                   (SELECT count(*)::int FROM breed b WHERE b.species_id = s.id) AS usage_count
+              FROM species s ORDER BY s.name`,
+  breeds: `SELECT b.id, b.name, b.species_id, s.name AS species,
+                  (SELECT count(*)::int FROM pet p WHERE p.breed_id = b.id) AS usage_count
+             FROM breed b JOIN species s ON s.id = b.species_id ORDER BY s.name, b.name`,
+  regions: `SELECT r.id, r.name,
+                   ((SELECT count(*)::int FROM pet p WHERE p.region_id = r.id)
+                    + (SELECT count(*)::int FROM "user" u WHERE u.region_id = r.id)) AS usage_count
+              FROM region r ORDER BY r.name`,
+  'document-types': `SELECT d.id, d.name,
+                            (SELECT count(*)::int FROM vetdoc v WHERE v.doc_type_id = d.id) AS usage_count
+                       FROM doctype d ORDER BY d.name`,
 };
 
 export const adminDictionariesRouter = Router();
 
 adminDictionariesRouter.get('/:type', asyncRoute(async (req, res) => {
+  if (req.params.type === 'complaint-reasons') {
+    res.json(COMPLAINT_REASONS.map((value) => ({
+      id: value, name: COMPLAINT_REASON_LABELS[value], usage_count: 0, fixed: true,
+    })));
+    return;
+  }
   const type = parseType(req.params.type);
   const result = await pool.query(listSql[type]);
   res.json(result.rows);

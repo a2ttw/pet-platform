@@ -95,6 +95,10 @@ export const endpoints = {
     api(`/pets/${petId}/documents`, { method: 'POST', body: JSON.stringify(data) }),
   setVerification: (petId: string, flags: Record<string, string>) =>
     api(`/moderation/pets/${petId}/verification`, { method: 'PATCH', body: JSON.stringify(flags) }),
+  moderatePhoto: (id: string, status: 'CONFIRMED' | 'REJECTED') =>
+    api(`/moderation/photos/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  moderateDocument: (id: string, status: 'CONFIRMED' | 'REJECTED') =>
+    api(`/moderation/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 
   dialogs: () => api<Dialog[]>('/dialogs'),
   createDialog: (participantId: string) =>
@@ -108,9 +112,11 @@ export const endpoints = {
   readNotification: (id: string) => api(`/notifications/${id}/read`, { method: 'PATCH' }),
   readAllNotifications: () => api('/notifications/read-all', { method: 'PATCH' }),
 
-  complaints: () => api<Complaint[]>('/complaints'),
+  complaints: (status: 'open' | 'resolved' | 'all' = 'open') =>
+    api<Complaint[]>(`/complaints?status=${status}`),
   resolveComplaint: (id: string, data: { decision: string; action: string; resolution: string }) =>
     api(`/complaints/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  adminPets: () => api<Pet[]>('/admin/pets'),
   adminUsers: () => api<AdminUser[]>('/admin/users'),
   adminAudit: () => api<AuditEntry[]>('/admin/audit'),
   adminDictionary: (type: string) => api<DictionaryItem[]>(`/admin/dictionaries/${type}`),
@@ -126,6 +132,7 @@ export const endpoints = {
 export interface Pet {
   id: string;
   name: string;
+  owner?: string;
   species: string;
   breed: string;
   sex: string;
@@ -134,6 +141,10 @@ export interface Pet {
   photo_status: string;
   document_status: string;
   moderation_status: string;
+  comment_status: string;
+  vaccination_status: string;
+  sterilization_status: string;
+  training_status: string;
   birth_date: string | null;
   weight_kg: string | null;
   size_category: string | null;
@@ -213,17 +224,53 @@ export interface PublicPet {
 }
 export interface Listing {
   id: string;
-  title: string;
+  listing_title: string;
   status: string;
   created_at: string;
+  pet_id: string;
   pet_name: string;
+  breed: string;
+  species: string;
   owner: string;
+  region: string | null;
+  sex: string;
+  birth_date: string | null;
+  weight_kg: string | number | null;
+  size_category: string | null;
+  height_cm: number | null;
+  body_length_cm: number | null;
+  coat_type: string | null;
+  color: string | null;
+  is_vaccinated: boolean;
+  is_sterilized: boolean;
+  is_trained: boolean;
+  description: string | null;
+  microchip_number: string | null;
+  pedigree_number: string | null;
+  title: string | null;
+  awards: string | null;
+  health_notes: string | null;
+  temperament: string | null;
+  breeding_status: string;
+  birth_place: string | null;
+  breeder_name: string | null;
+  photo_status: string;
+  document_status: string;
+  moderation_status: string;
+  comment_status: string;
+  vaccination_status: string;
+  sterilization_status: string;
+  training_status: string;
+  photos: Array<{ photoId: string; fileId: string; sort: number; main: boolean }> | null;
+  documents: Array<{ id: string; type: string; number: string; status: string; fileId: string }> | null;
 }
 export interface DictionaryItem {
   id: string;
   name: string;
   species_id?: string;
   species?: string;
+  usage_count?: number;
+  fixed?: boolean;
   value?: string;
   label?: string;
 }
@@ -270,6 +317,10 @@ export interface Complaint {
   resolution: string | null;
   created_at: string;
   complainant: string;
+  target_label: string | null;
+  target_subject: string | null;
+  target_status: string | null;
+  target_pet_id: string | null;
 }
 export interface AdminUser {
   id: string;
@@ -278,6 +329,7 @@ export interface AdminUser {
   status: string;
   role: string;
   created_at: string;
+  email_confirmed_at: string | null;
   blocked: boolean;
 }
 export interface AuditEntry {
