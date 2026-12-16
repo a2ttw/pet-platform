@@ -126,6 +126,71 @@ describe('Этап 3: взаимодействие и модерация', () =>
     expect(resolvedAfter.body.some((c: { id: string }) => c.id === id)).toBe(true);
   });
 
+  it('один диалог на пару пользователей', async () => {
+    const first = await makeUser();
+    const second = await makeUser();
+    const a = await request(app).post('/api/v1/dialogs')
+      .set('Authorization', `Bearer ${first.token}`).send({ participantId: second.id });
+    expect(a.status).toBe(201);
+    const b = await request(app).post('/api/v1/dialogs')
+      .set('Authorization', `Bearer ${second.token}`).send({ participantId: first.id });
+    expect(b.status).toBe(200);
+    expect(b.body.id).toBe(a.body.id);
+  });
+
+  it('токен файла открывает файл администратору в новой вкладке', async () => {
+    const admin = await makeUser('ADMIN');
+    const png = Buffer.from(
+      '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000100f6d3f4a80000000049454e44ae426082',
+      'hex',
+    );
+    const uploaded = await request(app).post('/api/v1/files/upload')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .field('kind', 'photo').attach('file', png, 'pixel.png');
+    expect(uploaded.status).toBe(201);
+    const denied = await request(app).get(`/api/v1/files/${uploaded.body.id}/content`);
+    expect(denied.status).toBe(403);
+    const token = await request(app).post(`/api/v1/files/${uploaded.body.id}/view-token`)
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(token.status).toBe(200);
+    const opened = await request(app).get(`/api/v1/files/${uploaded.body.id}/content?token=${token.body.token}`);
+    expect(opened.status).toBe(200);
+  });
+
+  it('изменение и удаление карточки: повторная модерация и архив', async () => {
+    const owner = await makeUser();
+    const admin = await makeUser('ADMIN');
+    const breed = await pool.query<{ id: string }>('SELECT id FROM breed LIMIT 1');
+    const pet = await request(app).post('/api/v1/pets')
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ name: `Редакт-${unique()}`, breedId: breed.rows[0].id, sex: 'UNKNOWN' });
+    expect(pet.status).toBe(201);
+    await pool.query(
+      `UPDATE verification SET vaccination_status='CONFIRMED', sterilization_status='CONFIRMED',
+         training_status='CONFIRMED' WHERE id = (SELECT verification_id FROM pet WHERE id = $1)`,
+      [pet.body.id],
+    );
+    await request(app).post(`/api/v1/pets/${pet.body.id}/publish`).set('Authorization', `Bearer ${owner.token}`);
+    const queue = await request(app).get('/api/v1/moderation/queue')
+      .set('Authorization', `Bearer ${admin.token}`);
+    const listing = queue.body.find((item: { pet_id: string }) => item.pet_id === pet.body.id);
+    const published = await request(app).patch(`/api/v1/moderation/listings/${listing.id}`)
+      .set('Authorization', `Bearer ${admin.token}`).send({ decision: 'PUBLISHED' });
+    expect(published.status).toBe(200);
+
+    const edited = await request(app).patch(`/api/v1/pets/${pet.body.id}`)
+      .set('Authorization', `Bearer ${owner.token}`).send({ description: 'Изменено после публикации' });
+    expect(edited.status).toBe(200);
+    expect(edited.body.listing_status).toBe('PENDING');
+    expect(edited.body.vaccination_status).toBe('PENDING');
+
+    const deleted = await request(app).delete(`/api/v1/pets/${pet.body.id}`)
+      .set('Authorization', `Bearer ${owner.token}`);
+    expect(deleted.status).toBe(204);
+    expect((await request(app).get(`/api/v1/pets/${pet.body.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)).status).toBe(404);
+  });
+
   it('админские маршруты закрыты для обычного пользователя', async () => {
     const user = await makeUser();
     const admin = await makeUser('ADMIN');

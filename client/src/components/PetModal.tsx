@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { auth, endpoints, type PublicPet } from '../api';
 import { breedingLabel } from '../lib/status';
 import { Badge } from './Badge';
+import { ComplaintButton } from './ComplaintButton';
 import { Button } from './Button';
 
 const date = (value: string | null) => value
@@ -19,6 +20,7 @@ export function PetModal({
 }) {
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [activePhoto, setActivePhoto] = useState(0);
   const photoIndex = pet.photos.length ? Math.min(activePhoto, pet.photos.length - 1) : 0;
@@ -106,8 +108,8 @@ export function PetModal({
 
             <h3>Достоверность сведений</h3>
             <dl className="status-list">
-              <div><dt>Фотографии</dt><dd><Badge status={pet.photo_status} /></dd></div>
-              <div><dt>Ветеринарные документы</dt><dd><Badge status={pet.document_status} /></dd></div>
+              <div><dt>Фотографии</dt><dd>{pet.has_photo ? 'Загружены' : 'Не загружены'}</dd></div>
+              <div><dt>Ветеринарные документы</dt><dd>{pet.has_documents ? 'Загружены' : 'Не загружены'}</dd></div>
               <div><dt>Модерация анкеты</dt><dd><Badge status={pet.moderation_status} /></dd></div>
             </dl>
             <p className="card-meta">Источник проверки: администратор · Дата: {date(pet.checked_at)}</p>
@@ -124,11 +126,14 @@ export function PetModal({
                   </li>
                 ))}
               </ul>
-            ) : <p className="card-meta">Подтверждённых документов нет.</p>}
+            ) : <p className="card-meta">{pet.has_documents ? 'Документы загружены, но ещё не подтверждены.' : 'Документы не загружены.'}</p>}
 
             <div className="modal-actions">
               {currentUserId !== pet.owner_id && (
                 <Button onClick={writeOwner}>Написать владельцу</Button>
+              )}
+              {auth.session && pet.listing_id && (
+                <ComplaintButton targetType="LISTING" targetId={pet.listing_id} label="Пожаловаться на анкету" />
               )}
             </div>
 
@@ -140,6 +145,7 @@ export function PetModal({
                     <strong>{item.author}</strong>{' '}
                     <span className="card-meta">{new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(item.created_at))}</span>
                     <p>{item.text}</p>
+                    {auth.session && <ComplaintButton targetType="COMMENT" targetId={item.id} label="Пожаловаться на комментарий" />}
                   </article>
                 ))}
               </div>
@@ -150,7 +156,7 @@ export function PetModal({
                 if (!comment.trim()) return;
                 endpoints.addComment(pet.id, comment)
                   .then(() => endpoints.publicPet(pet.id))
-                  .then((updated) => { onComment(updated); setComment(''); })
+                  .then((updated) => { onComment(updated); setComment(''); setNotice('Комментарий добавлен.'); })
                   .catch((e: Error) => setError(e.message));
               }}>
                 <label htmlFor="comment-text">Ваш комментарий</label>
@@ -160,6 +166,7 @@ export function PetModal({
             ) : (
               <p className="card-meta">Чтобы оставить комментарий, войдите через вкладку «Вход».</p>
             )}
+            {notice && <p className="notice" role="status">{notice}</p>}
             {error && <p className="error" role="status" aria-live="polite">{error}</p>}
           </div>
         </div>

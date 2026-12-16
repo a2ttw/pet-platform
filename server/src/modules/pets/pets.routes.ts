@@ -101,14 +101,29 @@ petsRouter.post(
   '/:id/photos',
   requirePetOwnerOrAdmin,
   asyncRoute(async (req, res) => {
-    const input = z.object({ fileId: z.string().uuid(), sortOrder: z.number().int().min(0), isMain: z.boolean().optional() }).parse(req.body);
-    const count = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM photos WHERE pet_id = $1', [req.params.id]);
-    if (Number(count.rows[0].count) >= 10) throw forbidden('Можно загрузить не более 10 фотографий');
-    await pool.query(
-      `INSERT INTO photos (pet_id, file_id, sort_order, is_main, created_at)
-       VALUES ($1, $2, $3, $4, now())`,
-      [req.params.id, input.fileId, input.sortOrder, input.isMain ?? false],
-    );
+    const input = z.object({ fileId: z.string().uuid(), sortOrder: z.number().int().min(0).optional(), isMain: z.boolean().optional() }).parse(req.body);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const count = await client.query<{ count: string }>('SELECT count(*)::text AS count FROM photos WHERE pet_id = $1', [req.params.id]);
+      const total = Number(count.rows[0].count);
+      if (total >= 10) throw forbidden('Можно загрузить не более 10 фотографий');
+      if (input.isMain) {
+        await client.query('UPDATE photos SET is_main = false WHERE pet_id = $1 AND is_main = true', [req.params.id]);
+      }
+      await client.query(
+        `INSERT INTO photos (pet_id, file_id, sort_order, is_main, created_at)
+         VALUES ($1, $2, $3, $4, now())`,
+        [req.params.id, input.fileId, total, input.isMain ?? total === 0],
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    await service.returnToModeration(req.params.id, req.user!.sub, 'Добавлена фотография — повторная модерация');
     res.status(201).json({ message: 'Фотография добавлена' });
   }),
 );
@@ -131,6 +146,7 @@ petsRouter.post(
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
       [req.params.id, input.fileId, input.docTypeId, input.docNumber, input.issuedAt || null, input.organization || null],
     );
+    await service.returnToModeration(req.params.id, req.user!.sub, 'Добавлен документ — повторная модерация');
     res.status(201).json({ id: created.rows[0].id });
   }),
 );
@@ -183,7 +199,7 @@ moderationRouter.get(
               p.description, p.microchip_number, p.pedigree_number, p.title, p.awards,
               p.health_notes, p.temperament, p.breeding_status, p.birth_place, p.breeder_name,
               v.photo_status, v.document_status, v.moderation_status,
-              v.comment_status, v.vaccination_status, v.sterilization_status, v.training_status,
+              v.vaccination_status, v.sterilization_status, v.training_status,
               (SELECT json_agg(json_build_object('photoId', ph.id, 'fileId', f.id,
                                                  'sort', ph.sort_order, 'main', ph.is_main)
                                ORDER BY ph.sort_order)
@@ -200,7 +216,7 @@ moderationRouter.get(
          JOIN species s ON s.id = b.species_id
           LEFT JOIN region rg ON rg.id = p.region_id
          LEFT JOIN verification v ON v.id = p.verification_id
-        WHERE l.status IN ('PENDING', 'DRAFT') ORDER BY l.created_at
+        WHERE l.status IN ('PENDING', 'DRAFT') AND p.deleted_at IS NULL ORDER BY l.created_at
         LIMIT $1 OFFSET $2`,
       [paging.limit, (paging.page - 1) * paging.limit],
     );
@@ -227,7 +243,6 @@ moderationRouter.patch(
       documentStatus: z.enum(['PENDING', 'CONFIRMED', 'REJECTED']).optional(),
       photoStatus: z.enum(['PENDING', 'CONFIRMED', 'REJECTED']).optional(),
       moderationStatus: z.enum(['PENDING', 'CONFIRMED', 'REJECTED']).optional(),
-      commentStatus: z.enum(['PENDING', 'CONFIRMED', 'REJECTED']).optional(),
       vaccinationStatus: z.enum(['PENDING', 'CONFIRMED', 'REJECTED']).optional(),
       sterilizationStatus: z.enum(['PENDING', 'CONFIRMED', 'REJECTED']).optional(),
       trainingStatus: z.enum(['PENDING', 'CONFIRMED', 'REJECTED']).optional(),
@@ -236,7 +251,6 @@ moderationRouter.patch(
       document_status: flags.documentStatus,
       photo_status: flags.photoStatus,
       moderation_status: flags.moderationStatus,
-      comment_status: flags.commentStatus,
       vaccination_status: flags.vaccinationStatus,
       sterilization_status: flags.sterilizationStatus,
       training_status: flags.trainingStatus,

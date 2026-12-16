@@ -39,18 +39,20 @@ adminRouter.get(
     const result = await pool.query(
       `SELECT p.id, p.name, p.sex, p.owner_id, u.name AS owner,
               b.name AS breed, s.name AS species,
-              v.photo_status, v.document_status, v.moderation_status, v.comment_status,
+              v.photo_status, v.document_status, v.moderation_status,
               v.vaccination_status, v.sterilization_status, v.training_status,
               (SELECT f.id FROM photos ph JOIN file f ON f.id = ph.file_id
                 WHERE ph.pet_id = p.id AND ph.is_main = true ORDER BY ph.sort_order LIMIT 1) AS photo_id,
-              l.status AS listing_status
+              l.status AS listing_status,
+              EXISTS (SELECT 1 FROM photos ph WHERE ph.pet_id = p.id) AS has_photo,
+              EXISTS (SELECT 1 FROM vetdoc d WHERE d.pet_id = p.id) AS has_documents
          FROM pet p
          JOIN "user" u ON u.id = p.owner_id
          JOIN breed b ON b.id = p.breed_id
          JOIN species s ON s.id = b.species_id
          LEFT JOIN verification v ON v.id = p.verification_id
          LEFT JOIN listing l ON l.pet_id = p.id
-        ORDER BY p.created_at DESC LIMIT $1 OFFSET $2`,
+        WHERE p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT $1 OFFSET $2`,
       [p.limit, (p.page - 1) * p.limit],
     );
     res.json(result.rows);

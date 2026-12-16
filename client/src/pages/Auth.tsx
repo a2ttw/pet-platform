@@ -8,6 +8,7 @@ type Mode = 'login' | 'register';
 export function Auth() {
   const [mode, setMode] = useState<Mode>('login');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -16,7 +17,7 @@ export function Auth() {
     setError('');
     setNotice('');
     if (mode === 'register') {
-      endpoints.register(form.email, form.password, form.name)
+      endpoints.register(form.email, form.password, form.name, consent)
         .then(() => setNotice('Подтвердите email по ссылке из письма, затем войдите.'))
         .catch((e: Error) => setError(e.message));
       return;
@@ -53,7 +54,18 @@ export function Auth() {
             minLength={8} value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })} required />
         </Field>
-        <Button type="submit">{mode === 'login' ? 'Войти' : 'Зарегистрироваться'}</Button>
+        {mode === 'register' && (
+          <label className="check consent">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
+            <span>Согласен на обработку персональных данных в соответствии с{' '}
+              <a href="https://www.consultant.ru/document/cons_doc_LAW_61801/" target="_blank" rel="noopener noreferrer">
+                ФЗ № 152 «О персональных данных»
+              </a>. Подробнее — в разделе «Помощь».</span>
+          </label>
+        )}
+        <Button type="submit" disabled={mode === 'register' && !consent}>
+          {mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
+        </Button>
       </form>
 
       {mode === 'login' && (

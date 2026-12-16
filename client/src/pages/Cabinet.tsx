@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { auth, endpoints, type Dictionaries, type Pet, type PublicPet } from '../api';
-import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Field } from '../components/Field';
@@ -101,6 +100,13 @@ export function Cabinet() {
     endpoints.publicPet(petId).then(setSelectedPet).catch(fail);
   };
 
+  const removePet = (pet: Pet) => {
+    if (!window.confirm(`Удалить карточку «${pet.name}»? Сведения сохранятся в архиве.`)) return;
+    endpoints.deletePet(pet.id)
+      .then(() => { setNotice(`Карточка «${pet.name}» удалена.`); return loadPets(); })
+      .catch(fail);
+  };
+
   const submit = async () => {
     setError('');
     setNotice('');
@@ -135,7 +141,9 @@ export function Cabinet() {
       setEditingId(null);
       setForm(emptyForm);
       setNewPhoto(undefined); setNewDoc(undefined); setDocType(''); setDocNumber('');
-      setNotice(editingId ? 'Карточка обновлена.' : 'Карточка создана и отправлена на модерацию.');
+      setNotice(editingId
+        ? 'Карточка обновлена и отправлена на повторную модерацию.'
+        : 'Карточка создана и отправлена на модерацию.');
       await loadPets();
     } catch (e) {
       fail(e as Error);
@@ -162,7 +170,9 @@ export function Cabinet() {
           onClose={() => setShowForm(false)}
         >
           <Card className="form form-wide cabinet-form">
-          <p className="card-meta">Обязательны имя, порода и пол. Остальные сведения можно добавить позже.</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <p className="card-meta">Обязательны имя, порода и пол. Остальные сведения можно добавить позже.
+            {editingId && ' После сохранения анкета снова пойдёт на модерацию.'}</p>
           <div className="cabinet-form-grid">
             <Field id="pet-name" label="Кличка / имя">
               <input id="pet-name" name="name" value={form.name} onChange={(e) => update({ name: e.target.value })} />
@@ -300,7 +310,10 @@ export function Cabinet() {
                     {pet.color || 'окраска не указана'}{pet.weight_kg ? ` · ${pet.weight_kg} кг` : ''}
                   </p>
                   <p><span className={status.className}>{status.text}</span></p>
-                  <p><Badge status={pet.photo_status} /> <Badge status={pet.document_status} /></p>
+                  <p className="card-meta">
+                    <span className={pet.has_photo ? 'badge' : 'badge pending'}>{pet.has_photo ? 'Фото есть' : 'Фото нет'}</span>{' '}
+                    <span className={pet.has_documents ? 'badge' : 'badge pending'}>{pet.has_documents ? 'Документы есть' : 'Документов нет'}</span>
+                  </p>
                   <div className="pet-admin-actions">
                     <Button variant="secondary" onClick={() => openEdit(pet)}>Редактировать</Button>
                     {pet.listing_status !== 'PENDING' && pet.listing_status !== 'PUBLISHED' && (
@@ -310,6 +323,7 @@ export function Cabinet() {
                       }).catch(fail)}>На модерацию</Button>
                     )}
                     {pet.listing_status === 'PUBLISHED' && <Button variant="secondary" onClick={() => openPublic(pet.id)}>Открыть анкету</Button>}
+                    <Button variant="danger" onClick={() => removePet(pet)}>Удалить карточку</Button>
                   </div>
                 </div>
               </Card>
@@ -330,14 +344,18 @@ export function Cabinet() {
                     <td><strong>{pet.name}</strong></td>
                     <td>{pet.species} · {pet.breed}</td>
                     <td><span className={status.className}>{status.text}</span></td>
-                    <td><Badge status={pet.photo_status} /></td>
-                    <td><Badge status={pet.document_status} /></td>
+                    <td>{pet.has_photo ? 'Есть' : 'Нет'}</td>
+                    <td>{pet.has_documents ? 'Есть' : 'Нет'}</td>
                     <td className="table-actions">
                       <Button variant="secondary" onClick={() => openEdit(pet)}>Редактировать</Button>
                       {pet.listing_status !== 'PENDING' && pet.listing_status !== 'PUBLISHED' && (
-                        <Button onClick={() => endpoints.publishPet(pet.id).then(loadPets).catch(fail)}>На модерацию</Button>
+                        <Button onClick={() => endpoints.publishPet(pet.id).then(() => {
+                          setNotice(`Анкета «${pet.name}» отправлена на модерацию.`);
+                          return loadPets();
+                        }).catch(fail)}>На модерацию</Button>
                       )}
                       {pet.listing_status === 'PUBLISHED' && <Button variant="secondary" onClick={() => openPublic(pet.id)}>Открыть анкету</Button>}
+                      <Button variant="danger" onClick={() => removePet(pet)}>Удалить</Button>
                     </td>
                   </tr>
                 );

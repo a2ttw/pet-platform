@@ -24,3 +24,18 @@ export const signAccessToken = (payload: AccessPayload): string =>
 
 export const verifyAccessToken = (token: string): AccessPayload =>
   jwt.verify(token, config.jwtSecret) as AccessPayload;
+
+/** Короткоживущий токен только для просмотра одного файла (открытие в новой вкладке). */
+export interface FileTokenPayload extends AccessPayload {
+  purpose: 'file';
+  fileId: string;
+}
+
+export const signFileToken = (payload: FileTokenPayload): string =>
+  jwt.sign(payload, config.jwtSecret, { expiresIn: '10m' });
+
+export const verifyFileToken = (token: string): FileTokenPayload => {
+  const payload = jwt.verify(token, config.jwtSecret) as FileTokenPayload;
+  if (payload.purpose !== 'file' || !payload.fileId) throw new Error('Не тот тип токена');
+  return payload;
+};

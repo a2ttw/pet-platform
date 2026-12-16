@@ -10,6 +10,8 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   VERIFICATION_SET: 'Изменены статусы достоверности',
+  PET_UPDATED: 'Карточка изменена — повторная модерация',
+  PET_DELETED: 'Карточка удалена в архив',
   LISTING_MODERATED: 'Анкета промодерирована',
   PHOTO_MODERATED: 'Фотография промодерирована',
   VETDOC_MODERATED: 'Ветеринарный документ промодерирован',

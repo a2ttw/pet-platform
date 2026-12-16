@@ -60,10 +60,10 @@ export const endpoints = {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
-  register: (email: string, password: string, name: string) =>
+  register: (email: string, password: string, name: string, consent: boolean) =>
     api('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ email, password, name, consent: true }),
+      body: JSON.stringify({ email, password, name, consent }),
     }),
   me: () => api<{ id: string; name: string; email: string; role: string }>('/auth/me'),
   pets: () => api<Pet[]>('/pets'),
@@ -87,12 +87,14 @@ export const endpoints = {
     return api<UploadedFile>('/files/upload', { method: 'POST', body: form });
   },
   publishPet: (petId: string) => api(`/pets/${petId}/publish`, { method: 'POST' }),
+  deletePet: (petId: string) => api(`/pets/${petId}`, { method: 'DELETE' }),
   addComment: (petId: string, text: string) =>
     api(`/pets/${petId}/comments`, { method: 'POST', body: JSON.stringify({ text }) }),
   addPhoto: (petId: string, fileId: string, sortOrder: number, isMain = false) =>
     api(`/pets/${petId}/photos`, { method: 'POST', body: JSON.stringify({ fileId, sortOrder, isMain }) }),
   addDocument: (petId: string, data: { fileId: string; docTypeId: string; docNumber: string; issuedAt?: string; organization?: string }) =>
     api(`/pets/${petId}/documents`, { method: 'POST', body: JSON.stringify(data) }),
+  fileViewToken: (fileId: string) => api<{ token: string }>(`/files/${fileId}/view-token`, { method: 'POST' }),
   setVerification: (petId: string, flags: Record<string, string>) =>
     api(`/moderation/pets/${petId}/verification`, { method: 'PATCH', body: JSON.stringify(flags) }),
   moderatePhoto: (id: string, status: 'CONFIRMED' | 'REJECTED') =>
@@ -114,6 +116,8 @@ export const endpoints = {
 
   complaints: (status: 'open' | 'resolved' | 'all' = 'open') =>
     api<Complaint[]>(`/complaints?status=${status}`),
+  createComplaint: (data: { reason: string; targetType: 'LISTING' | 'COMMENT' | 'USER'; targetId: string; text: string }) =>
+    api('/complaints', { method: 'POST', body: JSON.stringify(data) }),
   resolveComplaint: (id: string, data: { decision: string; action: string; resolution: string }) =>
     api(`/complaints/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   adminPets: () => api<Pet[]>('/admin/pets'),
@@ -137,11 +141,12 @@ export interface Pet {
   breed: string;
   sex: string;
   listing_status: string | null;
+  has_photo: boolean;
+  has_documents: boolean;
   photo_id: string | null;
   photo_status: string;
   document_status: string;
   moderation_status: string;
-  comment_status: string;
   vaccination_status: string;
   sterilization_status: string;
   training_status: string;
@@ -193,6 +198,8 @@ export interface PublicPet {
   owner_id: string;
   listing_id: string;
   listing_title: string;
+  has_photo: boolean;
+  has_documents: boolean;
   name: string;
   species: string;
   breed: string;
@@ -257,7 +264,6 @@ export interface Listing {
   photo_status: string;
   document_status: string;
   moderation_status: string;
-  comment_status: string;
   vaccination_status: string;
   sterilization_status: string;
   training_status: string;
@@ -287,6 +293,7 @@ export interface Dialog {
   created_at: string;
   last_message_at: string | null;
   interlocutor: string;
+  interlocutor_id: string;
   last_message: string | null;
   unread: number;
 }

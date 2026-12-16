@@ -4,7 +4,8 @@ import { Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { config } from '../../config/env';
-import { badRequest, forbidden, notFound } from '../../common/errors';
+import { badRequest, forbidden, notFound, unauthorized } from '../../common/errors';
+import { signFileToken, verifyFileToken } from '../../common/security';
 import { pool } from '../../db/pool';
 import { asyncRoute } from '../../middleware/async';
 import { requireAuth } from '../../middleware/auth';
@@ -72,6 +73,27 @@ filesRouter.post(
   }),
 );
 
+// Токен выдаётся только аутентифицированному пользователю и действует 10 минут.
+// Используется в <img src> и ссылке «открыть в новой вкладке», куда нельзя передать Bearer-заголовок.
+filesRouter.post(
+  '/:id/view-token',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const id = z.string().uuid().parse(req.params.id);
+    const file = await pool.query('SELECT 1 FROM file WHERE id = $1', [id]);
+    if (!file.rowCount) throw notFound('Файл не найден');
+    res.json({
+      token: signFileToken({
+        sub: req.user!.sub,
+        role: req.user!.role,
+        status: req.user!.status,
+        purpose: 'file',
+        fileId: id,
+      }),
+    });
+  }),
+);
+
 filesRouter.get(
   '/:id/content',
   asyncRoute(async (req, res) => {
@@ -82,7 +104,19 @@ filesRouter.get(
     );
     if (!result.rowCount) throw notFound('Файл не найден');
     const file = result.rows[0];
-    const user = req.user;
+    let user = req.user;
+    const queryToken = z.string().optional().parse(req.query.token);
+    if (!user && queryToken) {
+      try {
+        const payload = verifyFileToken(queryToken);
+        if (payload.fileId !== id) throw new Error('Токен выдан для другого файла');
+        const current = await pool.query<{ status: string }>('SELECT status FROM "user" WHERE id = $1', [payload.sub]);
+        if (current.rows[0]?.status !== 'ACTIVE') throw unauthorized('Пользователь заблокирован или удалён');
+        user = { sub: payload.sub, role: payload.role, status: current.rows[0].status };
+      } catch {
+        throw unauthorized('Недействительный или истёкший токен файла');
+      }
+    }
     const isAdmin = !!user && (user.role === 'ADMIN' || user.role === 'MODERATOR');
     const isOwner = !!user && file.uploaded_by === user.sub;
     if (!isOwner && !isAdmin) {
@@ -100,6 +134,8 @@ filesRouter.get(
       if (!publicFile.rowCount) throw forbidden();
     }
     res.setHeader('Content-Type', file.mime_type);
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Cache-Control', 'private, max-age=60');
     res.sendFile(file.storage_path);
   }),
 );

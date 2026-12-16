@@ -45,6 +45,62 @@ const PETS = [
     description: 'Молодая кошка, полностью привита.',
     photo: 'cat3.jpg',
   },
+  {
+    name: 'Маркиз', species: 'Кошка', breed: 'Британская короткошёрстная', sex: 'MALE',
+    birth: '2023-02-18', weight: 6.2, color: 'голубой', microchip: '981000000000005',
+    pedigree: 'RUI-2023-201', title: '', temperament: 'Спокойный, независимый',
+    breeding: 'NOT_FOR_BREEDING', place: 'Казань', breeder: 'Питомник «Астрея»',
+    description: 'Относительно содержимого: ласковый, но любит личное пространство.',
+    photo: 'cat1.jpg',
+  },
+  {
+    name: 'Симба', species: 'Кошка', breed: 'Мейн-кун', sex: 'MALE',
+    birth: '2022-11-05', weight: 8.4, color: 'рыжий', microchip: '981000000000006',
+    pedigree: 'RUI-2022-176', title: 'Чемпион региона', temperament: 'Общительный',
+    breeding: 'FOR_BREEDING', place: 'Екатеринбург', breeder: 'Заводчик А. Волкова',
+    description: 'Крупный кот с выставными родителями, отлично ладит с детьми.',
+    photo: 'cat2.jpg',
+  },
+  {
+    name: 'Айра', species: 'Собака', breed: 'Немецкая овчарка', sex: 'FEMALE',
+    birth: '2021-06-22', weight: 28, color: 'рыже-чёрный', microchip: '981000000000007',
+    pedigree: 'RKF-2021-338', title: 'ОКД, ЗКС', temperament: 'Уравновешенная, преданная',
+    breeding: 'NOT_FOR_BREEDING', place: 'Нижний Новгород', breeder: 'Кеннель «Верный друг»',
+    description: 'Служебная собака с устойчивой нервной системой, ищет семью.',
+    photo: 'dog3.jpg',
+  },
+  {
+    name: 'Гром', species: 'Собака', breed: 'Лабрадор', sex: 'MALE',
+    birth: '2023-04-09', weight: 29, color: 'коричневый', microchip: '981000000000008',
+    pedigree: 'RKF-2023-402', title: '', temperament: 'Дружелюбный',
+    breeding: 'NONE', place: 'Самара', breeder: '',
+    description: 'Молодой лаборадор, любит прогулки и воду.',
+    photo: 'dog1.jpg',
+  },
+  {
+    name: 'Печенька', species: 'Собака', breed: 'Корги', sex: 'FEMALE',
+    birth: '2024-03-12', weight: 9, color: 'рыже-белый', microchip: '981000000000009',
+    pedigree: '', title: '', temperament: 'Живая, любопытная',
+    breeding: 'NONE', place: 'Ростов-на-Дону', breeder: '',
+    description: 'Компактная собака для городской квартиры.',
+    photo: 'dog2.jpg',
+  },
+  {
+    name: 'Нелла', species: 'Кошка', breed: 'Сиамская', sex: 'FEMALE',
+    birth: '2022-08-27', weight: 4.1, color: 'сиамский', microchip: '981000000000010',
+    pedigree: 'RUI-2022-311', title: '', temperament: 'Вокальная, ласковая',
+    breeding: 'FOR_BREEDING', place: 'Воронеж', breeder: 'Питомник «Лея»',
+    description: 'Элегантная кошка, хорошо адаптируется к новому дому.',
+    photo: 'cat3.jpg',
+  },
+  {
+    name: 'Тимур', species: 'Кошка', breed: 'Британская короткошёрстная', sex: 'MALE',
+    birth: '2020-12-01', weight: 7.3, color: 'чёрный', microchip: '981000000000011',
+    pedigree: 'RUI-2020-097', title: 'Гранд-чемпион', temperament: 'Спокойный',
+    breeding: 'FOR_BREEDING', place: 'Санкт-Петербург', breeder: 'Питомник «Север»',
+    description: 'Опытный производитель, документы в полном порядке.',
+    photo: 'dup-cat1.jpg',
+  },
 ];
 
 async function main() {
@@ -92,9 +148,9 @@ async function main() {
     const region = await pool.query<{ id: string }>('SELECT id FROM region LIMIT 1');
 
     const verification = await pool.query<{ id: string }>(
-      `INSERT INTO verification (document_status, photo_status, moderation_status, comment_status,
-        vaccination_status, checked_by, checked_at)
-       VALUES ('CONFIRMED','CONFIRMED','CONFIRMED','CONFIRMED','CONFIRMED',$1,now()) RETURNING id`,
+      `INSERT INTO verification (document_status, photo_status, moderation_status,
+        vaccination_status, sterilization_status, training_status, checked_by, checked_at)
+       VALUES ('CONFIRMED','CONFIRMED','CONFIRMED','CONFIRMED','CONFIRMED','CONFIRMED',$1,now()) RETURNING id`,
       [adminId],
     );
     const pet = await pool.query<{ id: string }>(
@@ -111,18 +167,20 @@ async function main() {
 
     const imagePath = path.join(config.uploadDir, p.photo);
     if (fs.existsSync(imagePath)) {
-      const stat = fs.statSync(imagePath);
+      const uniquePath = path.join(config.uploadDir, `seed-${i}-${p.photo}`);
+      fs.copyFileSync(imagePath, uniquePath);
+      const stat = fs.statSync(uniquePath);
       const file = await pool.query<{ id: string }>(
         `INSERT INTO file (storage_path, uploaded_by, original_name, mime_type, size_bytes)
          VALUES ($1,$2,$3,'image/jpeg',$4) RETURNING id`,
-        [imagePath, demoId, p.photo, stat.size],
+        [uniquePath, demoId, p.photo, stat.size],
       );
       await pool.query(
         "INSERT INTO photos (pet_id, file_id, sort_order, is_main, status) VALUES ($1,$2,0,true,'CONFIRMED')",
         [petId, file.rows[0].id],
       );
       if (i < 2) {
-        const dupPath = path.join(config.uploadDir, `dup-${p.photo}`);
+        const dupPath = path.join(config.uploadDir, `seed-${i}-dup-${p.photo}`);
         fs.copyFileSync(imagePath, dupPath);
         const second = await pool.query<{ id: string }>(
           `INSERT INTO file (storage_path, uploaded_by, original_name, mime_type, size_bytes)
@@ -167,12 +225,16 @@ async function main() {
   for (let i = 0; i < listingIds.length; i += 1) {
     await pool.query(
       `INSERT INTO comment (listing_id, author_id, text) VALUES ($1,$2,$3)`,
-      [listingIds[i], i % 2 === 0 ? adminId : demoId, commentTexts[i]],
+      [listingIds[i], i % 2 === 0 ? adminId : demoId, commentTexts[i % commentTexts.length]],
     );
   }
 
+  const low = demoId < adminId ? demoId : adminId;
+  const high = demoId < adminId ? adminId : demoId;
   const dialog = await pool.query<{ id: string }>(
-    "INSERT INTO dialog (initiator_id, last_message_at) VALUES ($1, now()) RETURNING id", [demoId],
+    `INSERT INTO dialog (initiator_id, user_low, user_high, last_message_at)
+     VALUES ($1,$2,$3,now()) RETURNING id`,
+    [demoId, low, high],
   );
   await pool.query('INSERT INTO participant (dialog_id, user_id) VALUES ($1,$2),($1,$3)', [dialog.rows[0].id, demoId, adminId]);
   await pool.query(

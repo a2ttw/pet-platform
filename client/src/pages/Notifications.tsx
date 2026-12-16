@@ -20,6 +20,7 @@ export function Notifications() {
   const [items, setItems] = useState<Notification[]>([]);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const load = () => endpoints.notifications().then((all) => {
     // Стабильный порядок по дате: прочитанные не «исчезают» и не прыгают в конец.
@@ -37,6 +38,7 @@ export function Notifications() {
         Всего: {items.length} · Непрочитано: {unreadCount}. Прочитанные уведомления остаются в списке.
       </p>
       {error && <p className="error" role="status" aria-live="polite">{error}</p>}
+      {notice && <p className="notice" role="status">{notice}</p>}
 
       <div className="cabinet-toolbar">
         <div className="view-switch" aria-label="Фильтр уведомлений">
@@ -45,7 +47,7 @@ export function Notifications() {
             Непрочитанные ({unreadCount})
           </Button>
         </div>
-        <Button variant="secondary" onClick={() => endpoints.readAllNotifications().then(load).catch((e: Error) => setError(e.message))}>
+        <Button variant="secondary" onClick={() => endpoints.readAllNotifications().then(() => { setNotice('Все уведомления отмечены прочитанными.'); return load(); }).catch((e: Error) => setError(e.message))}>
           Прочитать все
         </Button>
       </div>
@@ -68,7 +70,7 @@ export function Notifications() {
                 {item.is_read ? (
                   <span className="read-badge">Прочитано</span>
                 ) : (
-                  <Button variant="secondary" onClick={() => endpoints.readNotification(item.id).then(load).catch((e: Error) => setError(e.message))}>
+                  <Button variant="secondary" onClick={() => endpoints.readNotification(item.id).then(() => { setNotice('Уведомление прочитано.'); return load(); }).catch((e: Error) => setError(e.message))}>
                     Отметить прочитанным
                   </Button>
                 )}

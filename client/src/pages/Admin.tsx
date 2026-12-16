@@ -33,9 +33,6 @@ const DICT_TYPES = [
 ] as const;
 
 const FLAG_FIELDS = [
-  ['photoStatus', 'Фотографии'],
-  ['documentStatus', 'Документы'],
-  ['commentStatus', 'Комментарии'],
   ['vaccinationStatus', 'Прививки'],
   ['sterilizationStatus', 'Стерилизация'],
   ['trainingStatus', 'Дрессировка'],
@@ -73,11 +70,11 @@ export function Admin() {
   const [dictSpecies, setDictSpecies] = useState('');
   const [allSpecies, setAllSpecies] = useState<DictionaryItem[]>([]);
   const [media, setMedia] = useState<{ fileId: string; title: string } | null>(null);
+  const [fileTokens, setFileTokens] = useState<Record<string, string>>({});
+  const [rejecting, setRejecting] = useState<{ id: string; name: string } | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const flagsFromListing = (item: Listing): Record<string, string> => ({
-    photoStatus: item.photo_status,
-    documentStatus: item.document_status,
-    commentStatus: item.comment_status,
     vaccinationStatus: item.vaccination_status,
     sterilizationStatus: item.sterilization_status,
     trainingStatus: item.training_status,
@@ -104,6 +101,25 @@ export function Admin() {
     endpoints.dictionaries().then((d) => setAllSpecies(d.species)).catch(fail);
   }, []);
 
+  // Картинки в админке не публичны: для <img src> и новой вкладки нужен одноразовый токен.
+  useEffect(() => {
+    const ids = new Set<string>();
+    queue.forEach((item) => {
+      item.photos?.forEach((photo) => ids.add(photo.fileId));
+      item.documents?.forEach((doc) => ids.add(doc.fileId));
+    });
+    if (media) ids.add(media.fileId);
+    ids.forEach((id) => {
+      if (fileTokens[id]) return;
+      endpoints.fileViewToken(id)
+        .then(({ token }) => setFileTokens((current) => ({ ...current, [id]: token })))
+        .catch(() => undefined);
+    });
+  }, [queue, media, fileTokens]);
+
+  const fileUrl = (fileId: string) =>
+    `/api/v1/files/${fileId}/content?token=${encodeURIComponent(fileTokens[fileId] || '')}`;
+
   const loadTab = (next: Tab) => {
     setTab(next);
     setError(''); setNotice('');
@@ -119,9 +135,6 @@ export function Admin() {
     const pet = pets.find((item) => item.id === petId);
     if (!pet) return;
     setFlags({
-      photoStatus: pet.photo_status,
-      documentStatus: pet.document_status,
-      commentStatus: pet.comment_status,
       vaccinationStatus: pet.vaccination_status,
       sterilizationStatus: pet.sterilization_status,
       trainingStatus: pet.training_status,
@@ -137,6 +150,19 @@ export function Admin() {
   const saveQueueFlags = (listingId: string, petIdValue: string) => {
     endpoints.setVerification(petIdValue, queueFlags[listingId] || {})
       .then(() => { setNotice('Статусы сохранены.'); loadQueue(); loadPets(); })
+      .catch(fail);
+  };
+
+  const rejectListing = () => {
+    if (!rejecting) return;
+    if (!rejectReason.trim()) { setError('Укажите причину отклонения анкеты'); return; }
+    endpoints.moderate(rejecting.id, 'REJECTED', rejectReason)
+      .then(() => {
+        setNotice('Анкета отклонена.');
+        setRejecting(null);
+        setRejectReason('');
+        return loadQueue();
+      })
       .catch(fail);
   };
 
@@ -195,13 +221,14 @@ export function Admin() {
                 <div className="queue-head">
                   {photos[0] && (
                     <button type="button" className="thumb-button" onClick={() => setMedia({ fileId: photos[0].fileId, title: `${item.pet_name} — фото 1` })}>
-                      <img src={`/api/v1/files/${photos[0].fileId}/content`} alt={item.pet_name} width={120} height={90} />
+                      <img src={fileUrl(photos[0].fileId)} alt={item.pet_name} width={120} height={90} />
                     </button>
                   )}
                   <div>
                     <h3>{item.pet_name} · {item.species} · {item.breed}</h3>
                     <p className="card-meta">Владелец: {item.owner} · Статус анкеты: {STATUS_LABEL[item.status] || item.status}</p>
-                    <p><Badge status={item.photo_status} /> <Badge status={item.document_status} /> <Badge status={item.moderation_status} /></p>
+                    <p className="card-meta">Фото: {photos.length ? 'есть' : 'нет'} · Документы: {item.documents?.length ? 'есть' : 'нет'}</p>
+                    <p><Badge status={item.moderation_status} /></p>
                     <button type="button"
                       className={`expand-toggle${expanded[item.id] ? ' open' : ''}`}
                       aria-label={expanded[item.id] ? 'Свернуть анкету' : 'Раскрыть анкету'}
@@ -221,15 +248,15 @@ export function Admin() {
                         {photos.map((photo, index) => (
                           <button key={photo.photoId} type="button" className="thumb-button"
                             onClick={() => setMedia({ fileId: photo.fileId, title: `${item.pet_name} — фото ${index + 1}` })}>
-                            <img src={`/api/v1/files/${photo.fileId}/content`} alt={`${item.pet_name}, фото ${index + 1}`} width={80} height={60} />
+                            <img src={fileUrl(photo.fileId)} alt={`${item.pet_name}, фото ${index + 1}`} width={80} height={60} />
                           </button>
                         ))}
                       </div>
                     ) : <p className="card-meta">Фотографий нет.</p>}
                     {photos.map((photo) => (
                       <p key={photo.photoId} className="card-meta">
-                        <Button variant="secondary" onClick={() => endpoints.moderatePhoto(photo.photoId, 'CONFIRMED').then(loadQueue).catch(fail)}>Подтвердить фото</Button>{' '}
-                        <Button variant="danger" onClick={() => endpoints.moderatePhoto(photo.photoId, 'REJECTED').then(loadQueue).catch(fail)}>Отклонить</Button>
+                        <Button variant="secondary" onClick={() => endpoints.moderatePhoto(photo.photoId, 'CONFIRMED').then(() => { setNotice('Фотография подтверждена.'); return loadQueue(); }).catch(fail)}>Подтвердить фото</Button>{' '}
+                        <Button variant="danger" onClick={() => endpoints.moderatePhoto(photo.photoId, 'REJECTED').then(() => { setNotice('Фотография отклонена.'); return loadQueue(); }).catch(fail)}>Отклонить</Button>
                       </p>
                     ))}
                   </div>
@@ -241,8 +268,8 @@ export function Admin() {
                         <button type="button" className="link-button" onClick={() => setMedia({ fileId: doc.fileId, title: `${doc.type} №${doc.number}` })}>
                           {doc.type} №{doc.number}
                         </button> · <Badge status={doc.status} />{' '}
-                        <Button variant="secondary" onClick={() => endpoints.moderateDocument(doc.id, 'CONFIRMED').then(loadQueue).catch(fail)}>Подтвердить</Button>{' '}
-                        <Button variant="danger" onClick={() => endpoints.moderateDocument(doc.id, 'REJECTED').then(loadQueue).catch(fail)}>Отклонить</Button>
+                        <Button variant="secondary" onClick={() => endpoints.moderateDocument(doc.id, 'CONFIRMED').then(() => { setNotice('Документ подтверждён.'); return loadQueue(); }).catch(fail)}>Подтвердить</Button>{' '}
+                        <Button variant="danger" onClick={() => endpoints.moderateDocument(doc.id, 'REJECTED').then(() => { setNotice('Документ отклонён.'); return loadQueue(); }).catch(fail)}>Отклонить</Button>
                       </p>
                     )) : <p className="card-meta">Документов нет.</p>}
                   </div>
@@ -297,11 +324,8 @@ export function Admin() {
                   <h4>Модерация анкеты</h4>
                   <p className="card-meta">Публикация станет доступна после подтверждения всех характеристик и документов выше.</p>
                   <p>
-                    <Button onClick={() => endpoints.moderate(item.id, 'PUBLISHED').then(loadQueue).catch(fail)}>Опубликовать</Button>{' '}
-                    <Button variant="danger" onClick={() => {
-                      const reason = window.prompt('Причина отклонения анкеты');
-                      if (reason) endpoints.moderate(item.id, 'REJECTED', reason).then(loadQueue).catch(fail);
-                    }}>Отклонить</Button>
+                    <Button onClick={() => endpoints.moderate(item.id, 'PUBLISHED').then(() => { setNotice('Анкета опубликована.'); return loadQueue(); }).catch(fail)}>Опубликовать</Button>{' '}
+                    <Button variant="danger" onClick={() => { setRejecting({ id: item.id, name: item.pet_name }); setRejectReason(''); }}>Отклонить</Button>
                   </p>
                 </div>
                 </div>}
@@ -400,10 +424,10 @@ export function Admin() {
                   <td>{user.email_confirmed_at ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short' }).format(new Date(user.email_confirmed_at)) : 'Нет'}</td>
                   <td>
                     {user.blocked
-                      ? <Button onClick={() => endpoints.unblockUser(user.id).then(loadUsers).catch(fail)}>Разблокировать</Button>
+                      ? <Button onClick={() => endpoints.unblockUser(user.id).then(() => { setNotice('Пользователь разблокирован.'); return loadUsers(); }).catch(fail)}>Разблокировать</Button>
                       : <Button variant="danger" onClick={() => {
                         if (window.confirm(`Заблокировать ${user.name}?`)) {
-                          endpoints.blockUser(user.id, 'Нарушение правил площадки').then(loadUsers).catch(fail);
+                          endpoints.blockUser(user.id, 'Нарушение правил площадки').then(() => { setNotice('Пользователь заблокирован.'); return loadUsers(); }).catch(fail);
                         }
                       }}>Заблокировать</Button>}
                   </td>
@@ -449,7 +473,7 @@ export function Admin() {
               {dictItems.map((item) => (
                 <tr key={item.id}>
                   <td>{item.name}</td><td>{item.species || '—'}</td><td>{item.usage_count ?? 0}</td>
-                  <td>{!item.fixed && <Button variant="danger" onClick={() => endpoints.deleteDictionaryItem(dictType, item.id).then(() => loadDict(dictType)).catch(fail)}>Удалить</Button>}</td>
+                  <td>{!item.fixed && <Button variant="danger" onClick={() => endpoints.deleteDictionaryItem(dictType, item.id).then(() => { setNotice('Запись удалена.'); return loadDict(dictType); }).catch(fail)}>Удалить</Button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -475,10 +499,23 @@ export function Admin() {
         </Card>
       )}
 
+      {rejecting && (
+        <Modal title={`Отклонить анкету «${rejecting.name}»`} onClose={() => setRejecting(null)}>
+          <Field id="reject-reason" label="Причина отклонения">
+            <textarea id="reject-reason" value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} />
+          </Field>
+          <p className="card-meta">Причина будет показана владельцу в уведомлении.</p>
+          <div className="form-actions">
+            <Button variant="danger" onClick={rejectListing}>Отклонить</Button>
+            <Button variant="secondary" onClick={() => setRejecting(null)}>Отмена</Button>
+          </div>
+        </Modal>
+      )}
+
       {media && (
         <Modal title={media.title} onClose={() => setMedia(null)}>
-          <img className="modal-main-photo" src={`/api/v1/files/${media.fileId}/content`} alt={media.title} width={900} height={675} />
-          <p><a href={`/api/v1/files/${media.fileId}/content`} target="_blank" rel="noreferrer">Открыть файл в новой вкладке</a></p>
+          <img className="modal-main-photo" src={fileUrl(media.fileId)} alt={media.title} width={900} height={675} />
+          <p><a href={fileUrl(media.fileId)} target="_blank" rel="noreferrer">Открыть файл в новой вкладке</a></p>
         </Modal>
       )}
     </>

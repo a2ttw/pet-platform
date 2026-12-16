@@ -17,7 +17,7 @@ export interface CatalogQuery {
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
 export async function searchCatalog(input: CatalogQuery) {
-  const where: string[] = ["l.status = 'PUBLISHED'"];
+  const where: string[] = ["l.status = 'PUBLISHED'", 'p.deleted_at IS NULL'];
   const params: unknown[] = [];
   const add = (sql: string, value: unknown) => {
     params.push(value);
@@ -102,6 +102,8 @@ export async function getPublicPet(petId: string) {
             p.is_vaccinated, p.is_sterilized, p.is_trained,
             b.name AS breed, s.name AS species, rg.name AS region,
             l.id AS listing_id, l.title AS listing_title, l.published_at,
+            EXISTS (SELECT 1 FROM photos ph WHERE ph.pet_id = p.id) AS has_photo,
+            EXISTS (SELECT 1 FROM vetdoc d WHERE d.pet_id = p.id) AS has_documents,
             v.document_status, v.photo_status, v.moderation_status, v.checked_at
        FROM pet p
        JOIN listing l ON l.pet_id = p.id AND l.status = 'PUBLISHED'
@@ -109,7 +111,7 @@ export async function getPublicPet(petId: string) {
        JOIN species s ON s.id = b.species_id
        LEFT JOIN region rg ON rg.id = p.region_id
        LEFT JOIN verification v ON v.id = p.verification_id
-      WHERE p.id = $1`,
+      WHERE p.id = $1 AND p.deleted_at IS NULL`,
     [petId],
   );
   if (!result.rowCount) return null;

@@ -35,10 +35,12 @@ const PET_SELECT = `
          p.awards, p.health_notes, p.temperament, p.breeding_status, p.birth_place,
          p.breeder_name, p.created_at, p.updated_at,
          b.name AS breed, s.name AS species, rg.name AS region,
-         v.document_status, v.photo_status, v.moderation_status, v.comment_status,
+         v.document_status, v.photo_status, v.moderation_status,
          v.vaccination_status, v.sterilization_status, v.training_status,
          v.checked_by, v.checked_at,
          l.id AS listing_id, l.status AS listing_status, l.published_at, l.rejection_reason,
+          EXISTS (SELECT 1 FROM photos ph WHERE ph.pet_id = p.id) AS has_photo,
+          EXISTS (SELECT 1 FROM vetdoc d WHERE d.pet_id = p.id) AS has_documents,
          (SELECT f.id FROM photos ph JOIN file f ON f.id = ph.file_id
            WHERE ph.pet_id = p.id AND ph.is_main = true AND ph.status = 'CONFIRMED'
            ORDER BY ph.sort_order LIMIT 1) AS photo_id
@@ -55,7 +57,7 @@ export async function listPets(userId: string, _isAdmin: boolean, page = 1, limi
   // Личный кабинет всегда показывает только питомцы текущего пользователя,
   // даже если он администратор. Все анкеты.admin видит в очереди модерации.
   const result = await pool.query(
-    `${PET_SELECT} WHERE p.owner_id = $1
+    `${PET_SELECT} WHERE p.owner_id = $1 AND p.deleted_at IS NULL
       ORDER BY p.created_at DESC LIMIT $2 OFFSET $3`,
     [userId, safeLimit, (page - 1) * safeLimit],
   );
@@ -97,7 +99,7 @@ export async function createPet(userId: string, input: PetInput) {
 }
 
 export async function getPet(id: string, _userId: string, _isAdmin: boolean) {
-  const result = await pool.query(`${PET_SELECT} WHERE p.id = $1`, [id]);
+  const result = await pool.query(`${PET_SELECT} WHERE p.id = $1 AND p.deleted_at IS NULL`, [id]);
   const pet = result.rows[0];
   if (!pet) throw notFound('Карточка питомца не найдена');
   return pet;
@@ -129,22 +131,98 @@ export async function updatePet(id: string, userId: string, isAdmin: boolean, in
     }
   }
   if (!fields.length) throw badRequest('Нет полей для обновления');
-  values.push(id);
-  await pool.query(`UPDATE pet SET ${fields.join(', ')} WHERE id = $${values.length}`, values);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    values.push(id);
+    await client.query(`UPDATE pet SET ${fields.join(', ')} WHERE id = $${values.length}`, values);
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  await returnToModeration(id, userId, 'Изменение карточки — повторная модерация');
   return getPet(id, userId, isAdmin);
 }
 
-export async function deletePet(id: string, _userId: string, _isAdmin: boolean): Promise<void> {
-  await pool.query('DELETE FROM pet WHERE id = $1', [id]);
+/**
+ * Любое изменение карточки, фото или документа возвращает анкету на модерацию:
+ * нельзя подменить уже проверенные данные и остаться опубликованным.
+ */
+export async function returnToModeration(petId: string, userId: string, reason: string): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const listing = await client.query<{ id: string }>(
+      `SELECT id FROM listing WHERE pet_id = $1 AND status <> 'REJECTED'`,
+      [petId],
+    );
+    if (listing.rowCount) {
+      await client.query(
+        `UPDATE listing
+            SET status = 'PENDING', title = (SELECT name FROM pet WHERE id = $1),
+                description = (SELECT description FROM pet WHERE id = $1),
+                rejection_reason = NULL, published_at = NULL, updated_at = now()
+          WHERE id = $2`,
+        [petId, listing.rows[0].id],
+      );
+      await client.query(
+        `UPDATE verification
+            SET photo_status = 'PENDING', document_status = 'PENDING', moderation_status = 'PENDING',
+                vaccination_status = 'PENDING', sterilization_status = 'PENDING', training_status = 'PENDING'
+          WHERE id = (SELECT verification_id FROM pet WHERE id = $1)`,
+        [petId],
+      );
+      await client.query(
+        `INSERT INTO audit (user_id, action, entity_type, entity_id, details)
+         VALUES ($1, 'PET_UPDATED', 'PET', $2, $3::jsonb)`,
+        [userId, petId, JSON.stringify({ reason })],
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function deletePet(id: string, userId: string, isAdmin: boolean): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const deleted = await client.query<{ id: string }>(
+      `UPDATE pet SET deleted_at = now()
+        WHERE id = $1 AND deleted_at IS NULL ${isAdmin ? '' : 'AND owner_id = $2'} RETURNING id`,
+      isAdmin ? [id] : [id, userId],
+    );
+    if (!deleted.rowCount) throw notFound('Карточка питомца не найдена');
+    await client.query(`UPDATE listing SET status = 'ARCHIVED', updated_at = now() WHERE pet_id = $1`, [id]);
+    await client.query(
+      `INSERT INTO audit (user_id, action, entity_type, entity_id, details)
+       VALUES ($1, 'PET_DELETED', 'PET', $2, $3::jsonb)`,
+      [userId, id, JSON.stringify({ softDelete: true })],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function getPetDetails(id: string, userId: string, isAdmin: boolean, commentLimit = 50) {
   // Проверка владельца в том же запросе: нетoracle существования и лишнего запроса.
   const own = await pool.query(
-    `${PET_SELECT} WHERE p.id = $1 ${isAdmin ? '' : 'AND p.owner_id = $2'}`,
+    `${PET_SELECT} WHERE p.id = $1 AND p.deleted_at IS NULL ${isAdmin ? '' : 'AND p.owner_id = $2'}`,
     isAdmin ? [id] : [id, userId],
   );
-  if (!own.rowCount) throw isAdmin ? notFound('Карточка питомца не найдена') : forbidden();
+  if (!own.rowCount) throw notFound('Карточка питомца не найдена');
   const pet = own.rows[0];
   const [photos, documents, comments] = await Promise.all([
     pool.query(
@@ -172,7 +250,7 @@ export async function getPetDetails(id: string, userId: string, isAdmin: boolean
 }
 
 const FLAG_COLUMNS = [
-  'document_status', 'photo_status', 'moderation_status', 'comment_status',
+  'document_status', 'photo_status', 'moderation_status',
   'vaccination_status', 'sterilization_status', 'training_status',
 ] as const;
 
@@ -226,7 +304,8 @@ export async function publishPet(petId: string, _userId: string, _isAdmin: boole
   await pool.query(
     `INSERT INTO listing (pet_id, title, description, status)
      SELECT p.id, p.name, p.description, 'PENDING' FROM pet p WHERE p.id = $1
-     ON CONFLICT (pet_id) DO UPDATE SET status = 'PENDING', rejection_reason = NULL, updated_at = now()`,
+     ON CONFLICT (pet_id) DO UPDATE SET status = 'PENDING', title = EXCLUDED.title,
+       description = EXCLUDED.description, rejection_reason = NULL, published_at = NULL, updated_at = now()`,
     [petId],
   );
 }
@@ -252,8 +331,7 @@ export async function moderateListing(listingId: string, decision: 'PUBLISHED' |
         `SELECT count(*)::text AS pending
            FROM verification
           WHERE id = (SELECT verification_id FROM pet WHERE id = $1::uuid)
-            AND (comment_status <> 'CONFIRMED'
-              OR vaccination_status <> 'CONFIRMED'
+            AND (vaccination_status <> 'CONFIRMED'
               OR sterilization_status <> 'CONFIRMED'
               OR training_status <> 'CONFIRMED')`,
         [petId],

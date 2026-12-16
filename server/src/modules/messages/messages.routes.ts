@@ -32,16 +32,39 @@ messagesRouter.post(
     if (!exists.rowCount) throw notFound('Пользователь не найден');
     await assertNotBlocked([req.user!.sub, participantId]);
 
-    const created = await pool.query<{ id: string }>(
-      `INSERT INTO dialog (initiator_id) VALUES ($1) RETURNING id`,
-      [req.user!.sub],
-    );
-    const dialogId = created.rows[0].id;
-    await pool.query(
-      `INSERT INTO participant (dialog_id, user_id) VALUES ($1, $2), ($1, $3)`,
-      [dialogId, req.user!.sub, participantId],
-    );
-    res.status(201).json({ id: dialogId });
+    const me = req.user!.sub;
+    const low = me < participantId ? me : participantId;
+    const high = me < participantId ? participantId : me;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Один диалог на пару: повторный «Начать диалог» возвращает существующий.
+      const existing = await client.query<{ id: string }>(
+        'SELECT id FROM dialog WHERE user_low = $1 AND user_high = $2',
+        [low, high],
+      );
+      if (existing.rowCount) {
+        await client.query('COMMIT');
+        res.status(200).json({ id: existing.rows[0].id });
+        return;
+      }
+      const created = await client.query<{ id: string }>(
+        `INSERT INTO dialog (initiator_id, user_low, user_high) VALUES ($1, $2, $3) RETURNING id`,
+        [me, low, high],
+      );
+      const dialogId = created.rows[0].id;
+      await client.query(
+        `INSERT INTO participant (dialog_id, user_id) VALUES ($1, $2), ($1, $3)`,
+        [dialogId, me, participantId],
+      );
+      await client.query('COMMIT');
+      res.status(201).json({ id: dialogId });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }),
 );
 
@@ -53,7 +76,7 @@ messagesRouter.get(
       limit: z.coerce.number().int().min(1).max(50).default(20),
     }).parse(req.query);
     const result = await pool.query(
-      `SELECT d.id, d.created_at, d.last_message_at, u.name AS interlocutor,
+      `SELECT d.id, d.created_at, d.last_message_at, u.name AS interlocutor, u.id AS interlocutor_id,
               (SELECT m.text FROM message m WHERE m.dialog_id = d.id ORDER BY m.sent_at DESC LIMIT 1) AS last_message,
               (SELECT count(*)::int FROM message m
                 WHERE m.dialog_id = d.id AND m.sender_id <> $1 AND m.read_at IS NULL) AS unread

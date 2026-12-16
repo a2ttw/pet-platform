@@ -24,7 +24,7 @@ async function makeUser(role = 'USER', confirmed = true) {
 
 async function confirmTraits(petId: string) {
   await pool.query(
-    `UPDATE verification SET comment_status = 'CONFIRMED', vaccination_status = 'CONFIRMED',
+    `UPDATE verification SET vaccination_status = 'CONFIRMED',
        sterilization_status = 'CONFIRMED', training_status = 'CONFIRMED'
       WHERE id = (SELECT verification_id FROM pet WHERE id = $1)`,
     [petId],

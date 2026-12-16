@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { endpoints, type PublicPet } from '../api';
+import { auth, endpoints, type PublicPet } from '../api';
 import { Badge } from '../components/Badge';
+import { ComplaintButton } from '../components/ComplaintButton';
 import { Card } from '../components/Card';
 import { breedingLabel } from '../lib/status';
 
@@ -25,6 +26,9 @@ export function PetPage({ id }: { id: string }) {
     <Card>
       <h1>{pet.name}</h1>
       <p className="card-meta">{pet.species} · {pet.breed} · {pet.region || 'регион не указан'}</p>
+      {auth.session && pet.listing_id && (
+        <ComplaintButton targetType="LISTING" targetId={pet.listing_id} label="Пожаловаться на анкету" />
+      )}
 
       <div className="detail-grid">
         <div className="detail-photos">
@@ -80,8 +84,8 @@ export function PetPage({ id }: { id: string }) {
 
           <h2>Достоверность сведений</h2>
           <dl className="status-list">
-            <div><dt>Фотографии</dt><dd><Badge status={pet.photo_status} /></dd></div>
-            <div><dt>Ветеринарные документы</dt><dd><Badge status={pet.document_status} /></dd></div>
+            <div><dt>Фотографии</dt><dd>{pet.has_photo ? 'Загружены' : 'Не загружены'}</dd></div>
+            <div><dt>Ветеринарные документы</dt><dd>{pet.has_documents ? 'Загружены' : 'Не загружены'}</dd></div>
             <div><dt>Модерация анкеты</dt><dd><Badge status={pet.moderation_status} /></dd></div>
           </dl>
           <p className="card-meta">Источник проверки: администратор · Дата: {date(pet.checked_at)}</p>
@@ -98,7 +102,7 @@ export function PetPage({ id }: { id: string }) {
                 </li>
               ))}
             </ul>
-          ) : <p className="card-meta">Подтверждённых документов нет.</p>}
+          ) : <p className="card-meta">{pet.has_documents ? 'Документы загружены, но ещё не подтверждены.' : 'Документы не загружены.'}</p>}
 
           <h2>Комментарии</h2>
           {pet.comments.length ? (
@@ -108,6 +112,7 @@ export function PetPage({ id }: { id: string }) {
                   <strong>{item.author}</strong>{' '}
                   <span className="card-meta">{new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(item.created_at))}</span>
                   <p>{item.text}</p>
+                  {auth.session && <ComplaintButton targetType="COMMENT" targetId={item.id} label="Пожаловаться на комментарий" />}
                 </article>
               ))}
             </div>
