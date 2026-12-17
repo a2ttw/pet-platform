@@ -350,10 +350,10 @@ textarea { min-height: 110px; resize: vertical; }
 .thumb-button:hover { border-color: var(--color-accent); }
 .thumb-button img { display: block; }
 .photo-thumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.main-photo-picker { margin: var(--space-3) 0; }
 .modal-main-photo { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--radius-sm); }
 .complaint-card { margin-bottom: var(--space-4); }
 .complaint-card h3 { margin-top: 0; }
-.messenger-start { margin-bottom: var(--space-4); }
 .messenger { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: var(--space-4); align-items: start; }
 .chat-list { padding: var(--space-2); max-height: 70vh; overflow-y: auto; }
 .chat-list h2 { font-size: 1.1rem; margin: var(--space-2); }

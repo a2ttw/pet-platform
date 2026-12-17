@@ -23,9 +23,14 @@ export function createApp() {
   app.use(
     rateLimit({
       windowMs: 15 * 60 * 1000,
-      limit: 300,
+      limit: 2000,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
+      // localhost может прийти как ::1 или 127.0.0.1 — это один и тот же клиент.
+      keyGenerator: (req) => {
+        const ip = req.ip || req.socket.remoteAddress || 'unknown';
+        return ip === '::1' || ip === '::ffff:127.0.0.1' ? '127.0.0.1' : ip;
+      },
     }),
   );
 

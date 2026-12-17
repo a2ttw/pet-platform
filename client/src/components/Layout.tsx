@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api, auth, endpoints } from '../api';
 import { Button } from './Button';
+import { disconnectRealtime } from '../lib/realtime';
 import { Link } from './Link';
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -30,6 +31,7 @@ export function Layout({ children }: { children: ReactNode }) {
       // локальную сессию всё равно очищаем
     }
     auth.set(null);
+    disconnectRealtime();
     history.pushState(null, '', '/auth');
     document.dispatchEvent(new Event('app:navigate'));
   };

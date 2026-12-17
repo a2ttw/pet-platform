@@ -64,6 +64,9 @@ export function Cabinet() {
   const [newDoc, setNewDoc] = useState<File | undefined>();
   const [docType, setDocType] = useState('');
   const [docNumber, setDocNumber] = useState('');
+  const [editingPhotos, setEditingPhotos] = useState<NonNullable<Pet['photos']>>([]);
+  const [mainPhotoId, setMainPhotoId] = useState('');
+  const [fileTokens, setFileTokens] = useState<Record<string, string>>({});
 
   const fail = (e: Error) => setError(e.message);
   const loadPets = () => endpoints.pets().then(setPets).catch(fail);
@@ -77,6 +80,25 @@ export function Cabinet() {
     loadPets();
     endpoints.dictionaries().then(setDict).catch(fail);
   }, []);
+
+  // Фото на модерации не публичны: для <img> владельца нужен одноразовый токен.
+  useEffect(() => {
+    const ids = new Set<string>();
+    pets.forEach((pet) => {
+      if (pet.photo_id) ids.add(pet.photo_id);
+      pet.photos?.forEach((photo) => ids.add(photo.fileId));
+    });
+    editingPhotos.forEach((photo) => ids.add(photo.fileId));
+    ids.forEach((id) => {
+      if (fileTokens[id]) return;
+      endpoints.fileViewToken(id)
+        .then(({ token }) => setFileTokens((current) => ({ ...current, [id]: token })))
+        .catch(() => undefined);
+    });
+  }, [pets, editingPhotos, fileTokens]);
+
+  const fileUrl = (fileId: string) =>
+    `/api/v1/files/${fileId}/content?token=${encodeURIComponent(fileTokens[fileId] || '')}`;
 
   const update = (part: Partial<FormState>) => setForm((prev) => ({ ...prev, ...part }));
 
@@ -92,6 +114,8 @@ export function Cabinet() {
     setEditingId(pet.id);
     setForm(petToForm(pet));
     setNewPhoto(undefined); setNewDoc(undefined); setDocType(''); setDocNumber('');
+    setEditingPhotos(pet.photos || []);
+    setMainPhotoId(pet.photos?.find((photo) => photo.main)?.id || '');
     setShowForm(true);
     setError(''); setNotice('');
   };
@@ -104,6 +128,18 @@ export function Cabinet() {
     if (!window.confirm(`Удалить карточку «${pet.name}»? Сведения сохранятся в архиве.`)) return;
     endpoints.deletePet(pet.id)
       .then(() => { setNotice(`Карточка «${pet.name}» удалена.`); return loadPets(); })
+      .catch(fail);
+  };
+
+  const chooseMain = (photoId: string) => {
+    if (!editingId) return;
+    endpoints.setMainPhoto(editingId, photoId)
+      .then(() => {
+        setMainPhotoId(photoId);
+        setEditingPhotos((current) => current.map((photo) => ({ ...photo, main: photo.id === photoId })));
+        setNotice('Главное фото обновлено. Карточка отправлена на повторную модерацию.');
+        return loadPets();
+      })
       .catch(fail);
   };
 
@@ -247,6 +283,23 @@ export function Cabinet() {
             <Field id="pet-breeder" label="Заводчик">
               <input id="pet-breeder" value={form.breederName} onChange={(e) => update({ breederName: e.target.value })} />
             </Field>
+            {editingId && editingPhotos.length > 0 && (
+              <div className="main-photo-picker">
+                <strong>Главное фото</strong>
+                <div className="photo-thumbs">
+                  {editingPhotos.map((photo) => (
+                    <button key={photo.id} type="button"
+                      className={photo.id === mainPhotoId ? 'thumb active' : 'thumb'}
+                      onClick={() => chooseMain(photo.id)}
+                      disabled={photo.id === mainPhotoId}
+                      aria-label={photo.id === mainPhotoId ? 'Текущее главное фото' : 'Сделать главным'}>
+                      {fileTokens[photo.fileId] && <img src={fileUrl(photo.fileId)} alt="" width={80} height={60} />}
+                    </button>
+                  ))}
+                </div>
+                <p className="card-meta">Нажмите на фото, чтобы сделать его главным.</p>
+              </div>
+            )}
             <Field id="pet-photo" label={editingId ? 'Добавить фотографию' : 'Фотография (JPEG/PNG, до 10 МБ)'}>
               <input id="pet-photo" type="file" accept="image/jpeg,image/png" onChange={(e) => setNewPhoto(e.target.files?.[0])} />
             </Field>
@@ -298,7 +351,9 @@ export function Cabinet() {
               <Card key={pet.id} className="pet-admin-card">
                 <div className="pet-admin-photo">
                   {pet.photo_id ? (
-                    <img src={`/api/v1/files/${pet.photo_id}/content`} alt={pet.name} width={400} height={300} loading="lazy" />
+                    fileTokens[pet.photo_id]
+                      ? <img src={fileUrl(pet.photo_id)} alt={pet.name} width={400} height={300} loading="lazy" />
+                      : <div className="photo-empty"><small>Загрузка фото…</small></div>
                   ) : (
                     <div className="photo-empty"><span aria-hidden="true">Φ</span><small>Фото не загружено</small></div>
                   )}

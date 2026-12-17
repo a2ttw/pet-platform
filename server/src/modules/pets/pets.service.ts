@@ -42,8 +42,12 @@ const PET_SELECT = `
           EXISTS (SELECT 1 FROM photos ph WHERE ph.pet_id = p.id) AS has_photo,
           EXISTS (SELECT 1 FROM vetdoc d WHERE d.pet_id = p.id) AS has_documents,
          (SELECT f.id FROM photos ph JOIN file f ON f.id = ph.file_id
-           WHERE ph.pet_id = p.id AND ph.is_main = true AND ph.status = 'CONFIRMED'
-           ORDER BY ph.sort_order LIMIT 1) AS photo_id
+           WHERE ph.pet_id = p.id AND ph.is_main = true
+           ORDER BY ph.sort_order LIMIT 1) AS photo_id,
+         (SELECT json_agg(json_build_object('id', ph.id, 'fileId', f.id,
+                                            'main', ph.is_main, 'sort', ph.sort_order,
+                                            'status', ph.status) ORDER BY ph.sort_order)
+            FROM photos ph JOIN file f ON f.id = ph.file_id WHERE ph.pet_id = p.id) AS photos
     FROM pet p
     JOIN breed b ON b.id = p.breed_id
     JOIN species s ON s.id = b.species_id

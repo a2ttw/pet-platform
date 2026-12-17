@@ -27,6 +27,14 @@ export function Notifications() {
     setItems([...all].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
   }).catch((e: Error) => setError(e.message));
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const onRealtime = (event: Event) => {
+      const data = (event as CustomEvent<Record<string, unknown>>).detail;
+      if (data?.type === 'notification' || data?.type === 'message') load();
+    };
+    window.addEventListener('app:realtime', onRealtime);
+    return () => window.removeEventListener('app:realtime', onRealtime);
+  }, []);
 
   const unreadCount = items.filter((item) => !item.is_read).length;
   const visible = filter === 'all' ? items : items.filter((item) => !item.is_read);

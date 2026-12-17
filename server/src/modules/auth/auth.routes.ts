@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncRoute } from '../../middleware/async';
 import { requireAuth } from '../../middleware/auth';
+import { signWsToken } from '../../common/security';
 import * as service from './auth.service';
 
 export const authRouter = Router();
@@ -86,6 +87,16 @@ authRouter.get(
   requireAuth,
   asyncRoute(async (req, res) => {
     res.json(await service.getMe(req.user!.sub));
+  }),
+);
+
+authRouter.post(
+  '/ws-token',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    res.json({
+      token: signWsToken({ sub: req.user!.sub, role: req.user!.role, status: req.user!.status }),
+    });
   }),
 );
 

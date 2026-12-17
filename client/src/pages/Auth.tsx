@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, auth, endpoints } from '../api';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
+import { connectRealtime } from '../lib/realtime';
 
 type Mode = 'login' | 'register';
 
@@ -25,6 +26,7 @@ export function Auth() {
     endpoints.login(form.email, form.password)
       .then((result) => {
         auth.set({ accessToken: result.accessToken, refreshToken: result.refreshToken });
+        void connectRealtime();
         history.pushState(null, '', '/cabinet');
         document.dispatchEvent(new Event('app:navigate'));
         window.scrollTo(0, 0);

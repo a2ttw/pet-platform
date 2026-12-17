@@ -73,6 +73,7 @@ export function Admin() {
   const [fileTokens, setFileTokens] = useState<Record<string, string>>({});
   const [rejecting, setRejecting] = useState<{ id: string; name: string } | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [denied, setDenied] = useState(false);
 
   const flagsFromListing = (item: Listing): Record<string, string> => ({
     vaccinationStatus: item.vaccination_status,
@@ -96,9 +97,12 @@ export function Admin() {
   const loadDict = (type: string) => endpoints.adminDictionary(type).then(setDictItems).catch(fail);
 
   useEffect(() => {
-    loadQueue();
-    loadPets();
-    endpoints.dictionaries().then((d) => setAllSpecies(d.species)).catch(fail);
+    endpoints.me().then((me) => {
+      if (!['ADMIN', 'MODERATOR'].includes(me.role)) { setDenied(true); return; }
+      loadQueue();
+      loadPets();
+      endpoints.dictionaries().then((d) => setAllSpecies(d.species)).catch(fail);
+    }).catch(fail);
   }, []);
 
   // Картинки в админке не публичны: для <img src> и новой вкладки нужен одноразовый токен.
@@ -196,6 +200,16 @@ export function Admin() {
       .then(() => setNotice('Запись справочника добавлена.'))
       .catch(fail);
   };
+
+  if (denied) {
+    return (
+      <>
+        <h1>Панель администратора</h1>
+        <p className="error" role="status">Раздел доступен только администратору.</p>
+        <p>Вернитесь в <a href="/catalog">каталог</a>.</p>
+      </>
+    );
+  }
 
   return (
     <>

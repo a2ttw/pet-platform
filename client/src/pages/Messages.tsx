@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { auth, endpoints, type ChatMessage, type Dialog } from '../api';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ComplaintButton } from '../components/ComplaintButton';
-import { Field } from '../components/Field';
 
 const time = (value: string) => new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
 const initials = (name: string) => name.slice(0, 1).toUpperCase();
@@ -14,9 +13,8 @@ export function Messages() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [me, setMe] = useState<string | null>(null);
-  const [participantId, setParticipantId] = useState('');
+  const selectedRef = useRef<string | null>(null);
 
   const loadDialogs = () => endpoints.dialogs().then(setDialogs).catch((e: Error) => setError(e.message));
   const openDialog = (id: string) => {
@@ -35,6 +33,25 @@ export function Messages() {
     if (dialogId) openDialog(dialogId);
   }, []);
 
+  useEffect(() => { selectedRef.current = selected; }, [selected]);
+
+  useEffect(() => {
+    const onRealtime = (event: Event) => {
+      const data = (event as CustomEvent<Record<string, unknown>>).detail;
+      if (!data) return;
+      if (data.type === 'message') {
+        void loadDialogs();
+        if (data.dialogId === selectedRef.current) {
+          endpoints.messages(String(data.dialogId)).then(setMessages).catch((e: Error) => setError(e.message));
+        }
+      } else if (data.type === 'notification') {
+        void loadDialogs();
+      }
+    };
+    window.addEventListener('app:realtime', onRealtime);
+    return () => window.removeEventListener('app:realtime', onRealtime);
+  }, []);
+
   const send = () => {
     if (!selected || !text.trim()) return;
     endpoints.sendMessage(selected, text)
@@ -50,25 +67,6 @@ export function Messages() {
     <>
       <h1>Личные сообщения</h1>
       {error && <p className="error" role="status" aria-live="polite">{error}</p>}
-      {notice && <p className="notice" role="status">{notice}</p>}
-
-      <Card className="messenger-start">
-        <h2>Начать диалог</h2>
-        <p className="card-meta">Если диалог с этим пользователем уже есть, откроется он — дубликатов не создаётся.</p>
-        <div className="form-row">
-          <Field id="participant" label="ID собеседника">
-            <input id="participant" placeholder="UUID пользователя" value={participantId}
-              onChange={(e) => setParticipantId(e.target.value)} />
-          </Field>
-          <Button onClick={() => endpoints.createDialog(participantId)
-            .then((dialog) => {
-              setParticipantId('');
-              setNotice('Диалог открыт.');
-              return loadDialogs().then(() => openDialog(dialog.id));
-            })
-            .catch((e: Error) => setError(e.message))}>Открыть диалог</Button>
-        </div>
-      </Card>
 
       <div className="messenger">
         <Card className="chat-list">
@@ -87,7 +85,7 @@ export function Messages() {
               </span>
               {!!dialog.unread && <span className="chat-unread">{dialog.unread}</span>}
             </button>
-          )) : <p className="card-meta">Диалогов пока нет. Начните диалог выше или напишите владельцу анкеты.</p>}
+          )) : <p className="card-meta">Диалогов пока нет. Откройте анкету питомца и нажмите «Написать владельцу».</p>}
         </Card>
 
         <Card className="chat-window">

@@ -25,7 +25,7 @@ module.exports = (_env, argv) => ({
     port: 3002,
     historyApiFallback: true,
     proxy: [
-      { context: ['/api', '/health'], target: 'http://localhost:4000' },
+      { context: ['/api', '/health'], target: 'http://localhost:4000', ws: true },
     ],
   },
 });

@@ -25,7 +25,42 @@ export const auth = {
   },
 };
 
+let refreshing: Promise<void> | null = null;
+
+const tokenExpiresAt = (token: string): number => {
+  try {
+    const raw = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(raw.padEnd(Math.ceil(raw.length / 4) * 4, '='))) as { exp?: number };
+    return payload.exp ? payload.exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
+};
+
+async function refreshSession(): Promise<void> {
+  if (!session) return;
+  if (!refreshing) {
+    refreshing = (async () => {
+      if (!session) return;
+      const response = await fetch(`${BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      });
+      if (response.ok) {
+        const data = (await response.json()) as { accessToken: string };
+        auth.set({ ...session, accessToken: data.accessToken });
+      } else {
+        auth.set(null);
+      }
+    })().finally(() => { refreshing = null; });
+  }
+  await refreshing;
+}
+
 export async function api<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
+  // Обновляем просроченный токен до запроса, чтобы не получать 401 в консоли.
+  if (session && tokenExpiresAt(session.accessToken) < Date.now() + 30_000) await refreshSession();
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -34,17 +69,8 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
 
   const response = await fetch(`${BASE}${path}`, { ...options, headers });
   if (response.status === 401 && retry && session) {
-    const refreshed = await fetch(`${BASE}/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken: session.refreshToken }),
-    });
-    if (refreshed.ok) {
-      const data = (await refreshed.json()) as { accessToken: string };
-      auth.set({ ...session, accessToken: data.accessToken });
-      return api<T>(path, options, false);
-    }
-    auth.set(null);
+    await refreshSession();
+    if (session) return api<T>(path, options, false);
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
@@ -92,6 +118,8 @@ export const endpoints = {
     api(`/pets/${petId}/comments`, { method: 'POST', body: JSON.stringify({ text }) }),
   addPhoto: (petId: string, fileId: string, sortOrder: number, isMain = false) =>
     api(`/pets/${petId}/photos`, { method: 'POST', body: JSON.stringify({ fileId, sortOrder, isMain }) }),
+  setMainPhoto: (petId: string, photoId: string) =>
+    api(`/pets/${petId}/photos/${photoId}/main`, { method: 'PATCH' }),
   addDocument: (petId: string, data: { fileId: string; docTypeId: string; docNumber: string; issuedAt?: string; organization?: string }) =>
     api(`/pets/${petId}/documents`, { method: 'POST', body: JSON.stringify(data) }),
   fileViewToken: (fileId: string) => api<{ token: string }>(`/files/${fileId}/view-token`, { method: 'POST' }),
@@ -102,6 +130,7 @@ export const endpoints = {
   moderateDocument: (id: string, status: 'CONFIRMED' | 'REJECTED') =>
     api(`/moderation/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 
+  wsToken: () => api<{ token: string }>('/auth/ws-token', { method: 'POST' }),
   dialogs: () => api<Dialog[]>('/dialogs'),
   createDialog: (participantId: string) =>
     api<{ id: string }>('/dialogs', { method: 'POST', body: JSON.stringify({ participantId }) }),
@@ -144,6 +173,7 @@ export interface Pet {
   has_photo: boolean;
   has_documents: boolean;
   photo_id: string | null;
+  photos: Array<{ id: string; fileId: string; main: boolean; sort: number; status: string }> | null;
   photo_status: string;
   document_status: string;
   moderation_status: string;

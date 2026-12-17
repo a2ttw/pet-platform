@@ -39,3 +39,17 @@ export const verifyFileToken = (token: string): FileTokenPayload => {
   if (payload.purpose !== 'file' || !payload.fileId) throw new Error('Не тот тип токена');
   return payload;
 };
+
+/** Браузер не может передать Bearer-заголовок в WebSocket — используем отдельный короткий токен. */
+export interface WsTokenPayload extends AccessPayload {
+  purpose: 'ws';
+}
+
+export const signWsToken = (payload: AccessPayload): string =>
+  jwt.sign({ ...payload, purpose: 'ws' }, config.jwtSecret, { expiresIn: '1h' });
+
+export const verifyWsToken = (token: string): WsTokenPayload => {
+  const payload = jwt.verify(token, config.jwtSecret) as WsTokenPayload;
+  if (payload.purpose !== 'ws') throw new Error('Не тот тип токена');
+  return payload;
+};

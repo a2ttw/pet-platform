@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { badRequest, forbidden, notFound } from '../../common/errors';
 import { pool } from '../../db/pool';
 import { asyncRoute } from '../../middleware/async';
+import { broadcast } from '../../realtime';
 import { requireAuth } from '../../middleware/auth';
 
 export const messagesRouter = Router();
@@ -140,6 +141,19 @@ messagesRouter.post(
         );
       }
       await client.query('COMMIT');
+      broadcast([req.user!.sub, ...others.rows.map((row) => row.user_id)], {
+        type: 'message',
+        dialogId,
+        id: created.rows[0].id,
+        senderId: req.user!.sub,
+        text,
+        sentAt: created.rows[0].sent_at,
+      });
+      broadcast(others.rows.map((row) => row.user_id), {
+        type: 'notification',
+        title: 'Новое личное сообщение',
+        text: text.slice(0, 120),
+      });
       res.status(201).json({ id: created.rows[0].id });
     } catch (error) {
       await client.query('ROLLBACK');

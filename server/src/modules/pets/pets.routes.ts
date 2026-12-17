@@ -128,6 +128,33 @@ petsRouter.post(
   }),
 );
 
+petsRouter.patch(
+  '/:id/photos/:photoId/main',
+  requirePetOwnerOrAdmin,
+  asyncRoute(async (req, res) => {
+    const photoId = z.string().uuid().parse(req.params.photoId);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const found = await client.query<{ id: string }>(
+        'SELECT id FROM photos WHERE id = $1 AND pet_id = $2',
+        [photoId, req.params.id],
+      );
+      if (!found.rowCount) throw notFound('Фотография не найдена');
+      await client.query('UPDATE photos SET is_main = false WHERE pet_id = $1 AND is_main = true', [req.params.id]);
+      await client.query('UPDATE photos SET is_main = true WHERE id = $1', [photoId]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    await service.returnToModeration(req.params.id, req.user!.sub, 'Сменено главное фото — повторная модерация');
+    res.json({ message: 'Главная фотография обновлена' });
+  }),
+);
+
 petsRouter.post(
   '/:id/documents',
   requirePetOwnerOrAdmin,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Layout } from './components/Layout';
+import { connectRealtime } from './lib/realtime';
 import {
   Admin, Auth, Cabinet, Catalog, Help, Home, Messages, NotFound, Notifications,
   PetPage, ResetPassword,
@@ -36,6 +37,7 @@ function Route({ path }: { path: string }) {
 
 export default function App() {
   const path = usePath();
+  useEffect(() => { void connectRealtime(); }, []);
   return (
     <Layout>
       <Route path={path} />
