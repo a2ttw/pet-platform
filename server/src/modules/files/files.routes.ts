@@ -31,7 +31,7 @@ const upload = multer({
   limits: { fileSize: config.maxDocBytes },
 });
 
-const removeFile = (filePath?: string) => {
+export const removeFile = (filePath?: string) => {
   if (filePath) fs.promises.unlink(filePath).catch(() => undefined);
 };
 

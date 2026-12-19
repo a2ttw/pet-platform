@@ -47,7 +47,11 @@ const PET_SELECT = `
          (SELECT json_agg(json_build_object('id', ph.id, 'fileId', f.id,
                                             'main', ph.is_main, 'sort', ph.sort_order,
                                             'status', ph.status) ORDER BY ph.sort_order)
-            FROM photos ph JOIN file f ON f.id = ph.file_id WHERE ph.pet_id = p.id) AS photos
+            FROM photos ph JOIN file f ON f.id = ph.file_id WHERE ph.pet_id = p.id) AS photos,
+         (SELECT json_agg(json_build_object('id', d.id, 'type', t.name, 'number', d.doc_number,
+                                            'fileId', f.id, 'status', d.status) ORDER BY d.created_at)
+            FROM vetdoc d JOIN doctype t ON t.id = d.doc_type_id JOIN file f ON f.id = d.file_id
+           WHERE d.pet_id = p.id) AS documents
     FROM pet p
     JOIN breed b ON b.id = p.breed_id
     JOIN species s ON s.id = b.species_id

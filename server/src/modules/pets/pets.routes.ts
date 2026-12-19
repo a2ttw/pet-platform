@@ -6,6 +6,7 @@ import { asyncRoute } from '../../middleware/async';
 import { pool } from '../../db/pool';
 import { badRequest, conflict, forbidden, notFound } from '../../common/errors';
 import { COMPLAINT_REASONS } from '../../common/constants';
+import { removeFile } from '../files/files.routes';
 import * as service from './pets.service';
 
 export const petsRouter = Router();
@@ -152,6 +153,82 @@ petsRouter.patch(
     }
     await service.returnToModeration(req.params.id, req.user!.sub, 'Сменено главное фото — повторная модерация');
     res.json({ message: 'Главная фотография обновлена' });
+  }),
+);
+
+petsRouter.delete(
+  '/:id/photos/:photoId',
+  requirePetOwnerOrAdmin,
+  asyncRoute(async (req, res) => {
+    const photoId = z.string().uuid().parse(req.params.photoId);
+    const client = await pool.connect();
+    let storagePath = '';
+    try {
+      await client.query('BEGIN');
+      const row = await client.query<{ file_id: string; is_main: boolean; sort_order: number; storage_path: string }>(
+        `SELECT ph.file_id, ph.is_main, ph.sort_order, f.storage_path
+           FROM photos ph JOIN file f ON f.id = ph.file_id
+          WHERE ph.id = $1 AND ph.pet_id = $2`,
+        [photoId, req.params.id],
+      );
+      if (!row.rowCount) throw notFound('Фотография не найдена');
+      const photo = row.rows[0];
+      storagePath = photo.storage_path;
+      await client.query('DELETE FROM photos WHERE id = $1', [photoId]);
+      await client.query('DELETE FROM file WHERE id = $1', [photo.file_id]);
+      await client.query(
+        'UPDATE photos SET sort_order = sort_order - 1 WHERE pet_id = $1 AND sort_order > $2',
+        [req.params.id, photo.sort_order],
+      );
+      if (photo.is_main) {
+        const next = await client.query<{ id: string }>(
+          'SELECT id FROM photos WHERE pet_id = $1 ORDER BY sort_order LIMIT 1',
+          [req.params.id],
+        );
+        if (next.rowCount) await client.query('UPDATE photos SET is_main = true WHERE id = $1', [next.rows[0].id]);
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    removeFile(storagePath);
+    await service.returnToModeration(req.params.id, req.user!.sub, 'Удалена фотография — повторная модерация');
+    res.status(204).end();
+  }),
+);
+
+petsRouter.delete(
+  '/:id/documents/:docId',
+  requirePetOwnerOrAdmin,
+  asyncRoute(async (req, res) => {
+    const docId = z.string().uuid().parse(req.params.docId);
+    const client = await pool.connect();
+    let storagePath = '';
+    try {
+      await client.query('BEGIN');
+      const row = await client.query<{ file_id: string; storage_path: string }>(
+        `SELECT d.file_id, f.storage_path
+           FROM vetdoc d JOIN file f ON f.id = d.file_id
+          WHERE d.id = $1 AND d.pet_id = $2`,
+        [docId, req.params.id],
+      );
+      if (!row.rowCount) throw notFound('Документ не найден');
+      storagePath = row.rows[0].storage_path;
+      await client.query('DELETE FROM vetdoc WHERE id = $1', [docId]);
+      await client.query('DELETE FROM file WHERE id = $1', [row.rows[0].file_id]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    removeFile(storagePath);
+    await service.returnToModeration(req.params.id, req.user!.sub, 'Удалён документ — повторная модерация');
+    res.status(204).end();
   }),
 );
 

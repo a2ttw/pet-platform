@@ -120,6 +120,8 @@ export const endpoints = {
     api(`/pets/${petId}/photos`, { method: 'POST', body: JSON.stringify({ fileId, sortOrder, isMain }) }),
   setMainPhoto: (petId: string, photoId: string) =>
     api(`/pets/${petId}/photos/${photoId}/main`, { method: 'PATCH' }),
+  deletePhoto: (petId: string, photoId: string) => api(`/pets/${petId}/photos/${photoId}`, { method: 'DELETE' }),
+  deleteDocument: (petId: string, docId: string) => api(`/pets/${petId}/documents/${docId}`, { method: 'DELETE' }),
   addDocument: (petId: string, data: { fileId: string; docTypeId: string; docNumber: string; issuedAt?: string; organization?: string }) =>
     api(`/pets/${petId}/documents`, { method: 'POST', body: JSON.stringify(data) }),
   fileViewToken: (fileId: string) => api<{ token: string }>(`/files/${fileId}/view-token`, { method: 'POST' }),
@@ -174,6 +176,7 @@ export interface Pet {
   has_documents: boolean;
   photo_id: string | null;
   photos: Array<{ id: string; fileId: string; main: boolean; sort: number; status: string }> | null;
+  documents: Array<{ id: string; type: string; number: string; fileId: string; status: string }> | null;
   photo_status: string;
   document_status: string;
   moderation_status: string;

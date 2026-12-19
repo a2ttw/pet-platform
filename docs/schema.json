@@ -1,6 +1,6 @@
 {
   "database": "postgres://***@localhost:5434/pet_platform",
-  "generatedAt": "2026-12-13T18:16:17.620Z",
+  "generatedAt": "2026-12-18T21:12:30.226Z",
   "tableCount": 23,
   "tables": [
     {
@@ -324,6 +324,22 @@
           "column_name": "last_message_at",
           "data_type": "timestamp with time zone",
           "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "dialog",
+          "column_name": "user_low",
+          "data_type": "uuid",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "dialog",
+          "column_name": "user_high",
+          "data_type": "uuid",
+          "is_nullable": true,
           "is_pk": false,
           "is_unique": false
         }
@@ -897,6 +913,14 @@
           "is_nullable": false,
           "is_pk": false,
           "is_unique": false
+        },
+        {
+          "table_name": "pet",
+          "column_name": "deleted_at",
+          "data_type": "timestamp with time zone",
+          "is_nullable": false,
+          "is_pk": false,
+          "is_unique": false
         }
       ]
     },
@@ -947,6 +971,14 @@
           "table_name": "photos",
           "column_name": "created_at",
           "data_type": "timestamp with time zone",
+          "is_nullable": true,
+          "is_pk": false,
+          "is_unique": false
+        },
+        {
+          "table_name": "photos",
+          "column_name": "status",
+          "data_type": "character varying(20)",
           "is_nullable": true,
           "is_pk": false,
           "is_unique": false
@@ -1354,14 +1386,6 @@
         {
           "table_name": "verification",
           "column_name": "moderation_status",
-          "data_type": "character varying(20)",
-          "is_nullable": true,
-          "is_pk": false,
-          "is_unique": false
-        },
-        {
-          "table_name": "verification",
-          "column_name": "comment_status",
           "data_type": "character varying(20)",
           "is_nullable": true,
           "is_pk": false,

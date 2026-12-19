@@ -191,6 +191,38 @@ describe('Этап 3: взаимодействие и модерация', () =>
       .set('Authorization', `Bearer ${owner.token}`)).status).toBe(404);
   });
 
+  it('владелец удаляет фотографию и документ из карточки', async () => {
+    const owner = await makeUser();
+    const auth = `Bearer ${owner.token}`;
+    const breed = (await pool.query<{ id: string }>('SELECT id FROM breed LIMIT 1')).rows[0].id;
+    const doctype = (await pool.query<{ id: string }>('SELECT id FROM doctype LIMIT 1')).rows[0].id;
+    const pet = await request(app).post('/api/v1/pets').set('Authorization', auth)
+      .send({ name: `Удаление-${unique()}`, breedId: breed, sex: 'UNKNOWN' });
+    const png = Buffer.from(
+      '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000100f6d3f4a80000000049454e44ae426082',
+      'hex',
+    );
+    const photoFile = await request(app).post('/api/v1/files/upload').set('Authorization', auth)
+      .field('kind', 'photo').attach('file', png, 'pixel.png');
+    const photo = await request(app).post(`/api/v1/pets/${pet.body.id}/photos`).set('Authorization', auth)
+      .send({ fileId: photoFile.body.id, sortOrder: 0, isMain: true });
+    expect(photo.status).toBe(201);
+
+    const docFile = await request(app).post('/api/v1/files/upload').set('Authorization', auth)
+      .field('kind', 'document').attach('file', Buffer.from('%PDF-1.4\n%%EOF\n'), 'doc.pdf');
+    const doc = await request(app).post(`/api/v1/pets/${pet.body.id}/documents`).set('Authorization', auth)
+      .send({ fileId: docFile.body.id, docTypeId: doctype, docNumber: 'VET-1' });
+    expect(doc.status).toBe(201);
+
+    const photoId = (await pool.query<{ id: string }>('SELECT id FROM photos WHERE pet_id = $1', [pet.body.id])).rows[0].id;
+    expect((await request(app).delete(`/api/v1/pets/${pet.body.id}/photos/${photoId}`).set('Authorization', auth)).status).toBe(204);
+    expect((await request(app).delete(`/api/v1/pets/${pet.body.id}/documents/${doc.body.id}`).set('Authorization', auth)).status).toBe(204);
+
+    const after = await request(app).get(`/api/v1/pets/${pet.body.id}`).set('Authorization', auth);
+    expect(after.body.has_photo).toBe(false);
+    expect(after.body.documents.length).toBe(0);
+  });
+
   it('админские маршруты закрыты для обычного пользователя', async () => {
     const user = await makeUser();
     const admin = await makeUser('ADMIN');

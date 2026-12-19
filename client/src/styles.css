@@ -278,6 +278,9 @@ textarea { min-height: 110px; resize: vertical; }
 .modal-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
 .comments article { padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
 .comments p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.comments article .button.secondary { display: inline; min-height: 0; padding: 0; border: 0; background: none; font-size: 0.85rem; color: var(--color-accent); text-decoration: underline; position: relative; }
+.comments article .button.secondary:hover { background: none; }
+.comments article .button.secondary::after { content: ''; position: absolute; inset: -12px; }
 
 .auth-card { margin-inline: auto; }
 .auth-card form + p { margin-top: var(--space-4); }
@@ -351,6 +354,9 @@ textarea { min-height: 110px; resize: vertical; }
 .thumb-button img { display: block; }
 .photo-thumbs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .main-photo-picker { margin: var(--space-3) 0; }
+.media-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.media-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.media-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .modal-main-photo { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: var(--radius-sm); }
 .complaint-card { margin-bottom: var(--space-4); }
 .complaint-card h3 { margin-top: 0; }
@@ -365,6 +371,7 @@ textarea { min-height: 110px; resize: vertical; }
 .chat-item-preview { color: var(--color-muted); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-unread { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--color-accent); color: #fff; font-size: 0.75rem; }
 .chat-window { display: flex; flex-direction: column; min-height: 60vh; padding: 0; overflow: hidden; }
+.chat-window > .card-meta { margin: var(--space-4); }
 .chat-header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border); }
 .chat-header strong { flex: 1; }
 .chat-messages { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); flex: 1; max-height: 55vh; overflow-y: auto; }

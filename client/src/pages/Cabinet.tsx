@@ -65,6 +65,7 @@ export function Cabinet() {
   const [docType, setDocType] = useState('');
   const [docNumber, setDocNumber] = useState('');
   const [editingPhotos, setEditingPhotos] = useState<NonNullable<Pet['photos']>>([]);
+  const [editingDocs, setEditingDocs] = useState<NonNullable<Pet['documents']>>([]);
   const [mainPhotoId, setMainPhotoId] = useState('');
   const [fileTokens, setFileTokens] = useState<Record<string, string>>({});
 
@@ -106,6 +107,7 @@ export function Cabinet() {
     setEditingId(null);
     setForm(emptyForm);
     setNewPhoto(undefined); setNewDoc(undefined); setDocType(''); setDocNumber('');
+    setEditingPhotos([]); setEditingDocs([]); setMainPhotoId('');
     setShowForm(true);
     setError(''); setNotice('');
   };
@@ -115,6 +117,7 @@ export function Cabinet() {
     setForm(petToForm(pet));
     setNewPhoto(undefined); setNewDoc(undefined); setDocType(''); setDocNumber('');
     setEditingPhotos(pet.photos || []);
+    setEditingDocs(pet.documents || []);
     setMainPhotoId(pet.photos?.find((photo) => photo.main)?.id || '');
     setShowForm(true);
     setError(''); setNotice('');
@@ -138,6 +141,28 @@ export function Cabinet() {
         setMainPhotoId(photoId);
         setEditingPhotos((current) => current.map((photo) => ({ ...photo, main: photo.id === photoId })));
         setNotice('Главное фото обновлено. Карточка отправлена на повторную модерацию.');
+        return loadPets();
+      })
+      .catch(fail);
+  };
+
+  const removePhoto = (photoId: string) => {
+    if (!editingId || !window.confirm('Удалить фотографию? Карточка пойдёт на повторную модерацию.')) return;
+    endpoints.deletePhoto(editingId, photoId)
+      .then(() => {
+        setEditingPhotos((current) => current.filter((photo) => photo.id !== photoId));
+        setNotice('Фотография удалена. Карточка отправлена на повторную модерацию.');
+        return loadPets();
+      })
+      .catch(fail);
+  };
+
+  const removeDoc = (docId: string) => {
+    if (!editingId || !window.confirm('Удалить документ? Карточка пойдёт на повторную модерацию.')) return;
+    endpoints.deleteDocument(editingId, docId)
+      .then(() => {
+        setEditingDocs((current) => current.filter((doc) => doc.id !== docId));
+        setNotice('Документ удалён. Карточка отправлена на повторную модерацию.');
         return loadPets();
       })
       .catch(fail);
@@ -288,16 +313,32 @@ export function Cabinet() {
                 <strong>Главное фото</strong>
                 <div className="photo-thumbs">
                   {editingPhotos.map((photo) => (
-                    <button key={photo.id} type="button"
-                      className={photo.id === mainPhotoId ? 'thumb active' : 'thumb'}
-                      onClick={() => chooseMain(photo.id)}
-                      disabled={photo.id === mainPhotoId}
-                      aria-label={photo.id === mainPhotoId ? 'Текущее главное фото' : 'Сделать главным'}>
-                      {fileTokens[photo.fileId] && <img src={fileUrl(photo.fileId)} alt="" width={80} height={60} />}
-                    </button>
+                    <div key={photo.id} className="media-item">
+                      <button type="button"
+                        className={photo.id === mainPhotoId ? 'thumb active' : 'thumb'}
+                        onClick={() => chooseMain(photo.id)}
+                        disabled={photo.id === mainPhotoId}
+                        aria-label={photo.id === mainPhotoId ? 'Текущее главное фото' : 'Сделать главным'}>
+                        {fileTokens[photo.fileId] && <img src={fileUrl(photo.fileId)} alt="" width={80} height={60} />}
+                      </button>
+                      <Button variant="danger" onClick={() => removePhoto(photo.id)}>Удалить</Button>
+                    </div>
                   ))}
                 </div>
                 <p className="card-meta">Нажмите на фото, чтобы сделать его главным.</p>
+              </div>
+            )}
+            {editingId && editingDocs.length > 0 && (
+              <div className="main-photo-picker">
+                <strong>Загруженные документы</strong>
+                <div className="media-list">
+                  {editingDocs.map((doc) => (
+                    <div key={doc.id} className="media-row">
+                      <span>{doc.type} №{doc.number} · <span className="badge pending">{doc.status}</span></span>
+                      <Button variant="danger" onClick={() => removeDoc(doc.id)}>Удалить</Button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
             <Field id="pet-photo" label={editingId ? 'Добавить фотографию' : 'Фотография (JPEG/PNG, до 10 МБ)'}>
