@@ -16,7 +16,8 @@
     "erd": "npm --prefix server run erd && python scripts/render_erd.py",
     "test": "npm --prefix server test",
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
-    "db:up": "docker-compose up -d db",
-    "db:tools": "docker-compose --profile tools up -d"
+    "docker": "node scripts/docker.js",
+    "db:up": "npm run docker -- compose up -d db",
+    "db:tools": "npm run docker -- compose --profile tools up -d"
   }
 }

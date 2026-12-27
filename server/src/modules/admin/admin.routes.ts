@@ -4,6 +4,7 @@ import { pool } from '../../db/pool';
 import { asyncRoute } from '../../middleware/async';
 import { requireAuth, requireAdmin } from '../../middleware/auth';
 import { adminDictionariesRouter } from './dictionaries.routes';
+import { setPagingHeaders } from '../../common/paging';
 
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireAdmin);
@@ -25,6 +26,8 @@ adminRouter.get(
         ORDER BY u.created_at DESC LIMIT $1 OFFSET $2`,
       [p.limit, (p.page - 1) * p.limit],
     );
+    const total = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM "user"');
+    setPagingHeaders(res, Number(total.rows[0].count), p.page, p.limit);
     res.json(result.rows);
   }),
 );
@@ -55,6 +58,8 @@ adminRouter.get(
         WHERE p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT $1 OFFSET $2`,
       [p.limit, (p.page - 1) * p.limit],
     );
+    const total = await pool.query<{ count: string }>('SELECT count(*)::text AS count FROM pet WHERE deleted_at IS NULL');
+    setPagingHeaders(res, Number(total.rows[0].count), p.page, p.limit);
     res.json(result.rows);
   }),
 );
@@ -67,16 +72,22 @@ adminRouter.get(
       entityType: z.string().max(50).optional(),
     }).parse(req.query);
     const conditions: string[] = [];
-    const values: unknown[] = [p.limit, (p.page - 1) * p.limit];
-    if (p.action) { values.push(p.action); conditions.push(`action = $${values.length}`); }
-    if (p.entityType) { values.push(p.entityType); conditions.push(`entity_type = $${values.length}`); }
+    const filterValues: unknown[] = [];
+    if (p.action) { filterValues.push(p.action); conditions.push(`a.action = $${filterValues.length}`); }
+    if (p.entityType) { filterValues.push(p.entityType); conditions.push(`a.entity_type = $${filterValues.length}`); }
+    const whereSql = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const result = await pool.query(
       `SELECT a.id, a.action, a.entity_type, a.entity_id, a.details, a.created_at, u.name AS user
          FROM audit a JOIN "user" u ON u.id = a.user_id
-        ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
-        ORDER BY a.created_at DESC LIMIT $1 OFFSET $2`,
-      values,
+        ${whereSql}
+        ORDER BY a.created_at DESC LIMIT $${filterValues.length + 1} OFFSET $${filterValues.length + 2}`,
+      [...filterValues, p.limit, (p.page - 1) * p.limit],
     );
+    const total = await pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count FROM audit a ${whereSql}`,
+      filterValues,
+    );
+    setPagingHeaders(res, Number(total.rows[0].count), p.page, p.limit);
     res.json(result.rows);
   }),
 );

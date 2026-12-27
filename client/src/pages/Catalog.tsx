@@ -1,15 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { endpoints, type CatalogPage, type PublicPet } from '../api';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { CatalogFilters, emptyFilters, type CatalogFilterState } from '../components/CatalogFilters';
+import { Pager } from '../components/Pager';
 import { PetCard } from '../components/PetCard';
 import { PetModal } from '../components/PetModal';
+
+const PAGE_SIZES = [12, 20, 24, 48, 50];
+const readPage = (raw: string | null) => {
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : 1;
+};
+const readLimit = (raw: string | null) => {
+  const value = Number(raw);
+  return PAGE_SIZES.includes(value) ? value : 12;
+};
 
 export function Catalog({ compact = false }: { compact?: boolean }) {
   const [page, setPage] = useState<CatalogPage | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<PublicPet | null>(null);
+  const requestId = useRef(0);
   const [filters, setFilters] = useState<CatalogFilterState>(() => {
     const params = new URLSearchParams(location.search);
     return {
@@ -21,17 +33,40 @@ export function Catalog({ compact = false }: { compact?: boolean }) {
       sex: params.get('sex') || '',
       ageFrom: params.get('ageFrom') || '',
       ageTo: params.get('ageTo') || '',
-      page: Number(params.get('page') || 1),
+      page: readPage(params.get('page')),
+      limit: readLimit(params.get('limit')),
     };
   });
 
+  const goToPage = (nextPage: number) => {
+    setFilters({ ...filters, page: nextPage });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   useEffect(() => {
-    const params = new URLSearchParams();
+    const id = ++requestId.current;
+    setError('');
+    const apiParams = new URLSearchParams();
+    const urlParams = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
-      if (value && !(key === 'page' && Number(value) === 1)) params.set(key, String(value));
+      if (!value) return;
+      if (key === 'page' && Number(value) === 1) return;
+      apiParams.set(key, String(value));
+      if (key === 'limit' && Number(value) === 12) return;
+      urlParams.set(key, String(value));
     });
-    history.replaceState(null, '', `${location.pathname}?${params.toString()}`);
-    endpoints.catalog(params).then(setPage).catch((e: Error) => setError(e.message));
+    history.replaceState(null, '', `${location.pathname}${urlParams.toString() ? `?${urlParams.toString()}` : ''}`);
+    endpoints.catalog(apiParams).then((result) => {
+      if (id !== requestId.current) return;
+      if (result.total > 0 && result.page > result.pages) {
+        setFilters((current) => ({ ...current, page: result.pages }));
+        return;
+      }
+      setPage(result);
+    }).catch((e: Error) => {
+      if (id === requestId.current) setError(e.message);
+    });
+    return () => { requestId.current += 1; };
   }, [filters]);
 
   const openPet = (petId: string) => {
@@ -59,15 +94,15 @@ export function Catalog({ compact = false }: { compact?: boolean }) {
               <Button variant="secondary" onClick={() => setFilters(emptyFilters)}>Сбросить фильтры</Button>
             </Card>
           )}
-          {page.total > page.limit && (
-            <nav className="pager" aria-label="Страницы каталога">
-              <Button variant="secondary" disabled={page.page === 1}
-                onClick={() => setFilters({ ...filters, page: page.page - 1 })}>Назад</Button>
-              <span className="card-meta">Страница {page.page} из {page.pages}</span>
-              <Button variant="secondary" disabled={!page.hasNext}
-                onClick={() => setFilters({ ...filters, page: page.page + 1 })}>Вперёд</Button>
-            </nav>
-          )}
+          <Pager
+            page={page.page}
+            pages={page.pages}
+            total={page.total}
+            limit={page.limit}
+            label="Страницы каталога"
+            onPage={goToPage}
+            onLimit={(limit) => setFilters({ ...filters, limit, page: 1 })}
+          />
         </>
       )}
       {selected && (

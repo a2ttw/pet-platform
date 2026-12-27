@@ -7,6 +7,7 @@ import { pool } from '../../db/pool';
 import { badRequest, conflict, forbidden, notFound } from '../../common/errors';
 import { COMPLAINT_REASONS } from '../../common/constants';
 import { removeFile } from '../files/files.routes';
+import { setPagingHeaders } from '../../common/paging';
 import * as service from './pets.service';
 
 export const petsRouter = Router();
@@ -57,6 +58,11 @@ petsRouter.get(
       page: z.coerce.number().int().min(1).default(1),
       limit: z.coerce.number().int().min(1).max(50).default(20),
     }).parse(req.query);
+    const total = await pool.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM pet WHERE owner_id = $1 AND deleted_at IS NULL',
+      [req.user!.sub],
+    );
+    setPagingHeaders(res, Number(total.rows[0].count), paging.page, paging.limit);
     res.json(await service.listPets(req.user!.sub, isAdmin, paging.page, paging.limit));
   }),
 );
@@ -324,6 +330,12 @@ moderationRouter.get(
         LIMIT $1 OFFSET $2`,
       [paging.limit, (paging.page - 1) * paging.limit],
     );
+    const total = await pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+         FROM listing l JOIN pet p ON p.id = l.pet_id
+        WHERE l.status IN ('PENDING', 'DRAFT') AND p.deleted_at IS NULL`,
+    );
+    setPagingHeaders(res, Number(total.rows[0].count), paging.page, paging.limit);
     res.json(result.rows);
   }),
 );
@@ -563,6 +575,8 @@ complaintsRouter.get(
          ORDER BY c.created_at DESC LIMIT $1 OFFSET $2`,
       [paging.limit, (paging.page - 1) * paging.limit],
     );
+    const total = await pool.query<{ count: string }>(`SELECT count(*)::text AS count FROM complaint c ${statusWhere}`);
+    setPagingHeaders(res, Number(total.rows[0].count), paging.page, paging.limit);
     res.json(result.rows);
   }),
 );

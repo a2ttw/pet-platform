@@ -29,7 +29,7 @@ export interface PetInput {
 }
 
 const PET_SELECT = `
-  SELECT p.id, p.name, p.sex, p.birth_date, p.weight_kg, p.size_category, p.height_cm,
+  SELECT p.id, p.breed_id, p.region_id, p.name, p.sex, p.birth_date, p.weight_kg, p.size_category, p.height_cm,
          p.body_length_cm, p.coat_type, p.color, p.is_vaccinated, p.is_sterilized,
          p.is_trained, p.description, p.microchip_number, p.pedigree_number, p.title,
          p.awards, p.health_notes, p.temperament, p.breeding_status, p.birth_place,

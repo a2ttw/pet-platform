@@ -3,11 +3,10 @@ import { auth, endpoints, type PublicPet } from '../api';
 import { Badge } from '../components/Badge';
 import { ComplaintButton } from '../components/ComplaintButton';
 import { Card } from '../components/Card';
+import { formatRuDate } from '../lib/date';
 import { breedingLabel } from '../lib/status';
 
-const date = (value: string | null) => value
-  ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long' }).format(new Date(value))
-  : 'не указана';
+const date = (value: string | null) => formatRuDate(value, { dateStyle: 'long' }, 'не указана');
 
 export function PetPage({ id }: { id: string }) {
   const [pet, setPet] = useState<PublicPet | null>(null);

@@ -18,7 +18,11 @@ export function createApp() {
 
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(cors({ origin: true, credentials: true }));
+  app.use(cors({
+    origin: true,
+    credentials: true,
+    exposedHeaders: ['X-Total-Count', 'X-Page', 'X-Page-Size', 'X-Total-Pages'],
+  }));
   app.use(express.json({ limit: '1mb' }));
   app.use(
     rateLimit({

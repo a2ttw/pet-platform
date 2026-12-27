@@ -15,8 +15,12 @@ export function Messages() {
   const [error, setError] = useState('');
   const [me, setMe] = useState<string | null>(null);
   const selectedRef = useRef<string | null>(null);
+  const loadRef = useRef<() => Promise<void>>(async () => undefined);
 
-  const loadDialogs = () => endpoints.dialogs().then(setDialogs).catch((e: Error) => setError(e.message));
+  const loadDialogs = (): Promise<void> =>
+    endpoints.dialogsAll().then((items) => setDialogs(items)).catch((e: Error) => setError(e.message));
+  loadRef.current = loadDialogs;
+
   const openDialog = (id: string) => {
     setSelected(id);
     endpoints.messages(id).then(setMessages).then(() => endpoints.markDialogRead(id)).then(loadDialogs)
@@ -26,7 +30,7 @@ export function Messages() {
   useEffect(() => {
     if (!auth.session) { history.replaceState(null, '', '/auth'); document.dispatchEvent(new Event('app:navigate')); return; }
     endpoints.me().then((user) => setMe(user.id)).catch(() => undefined);
-    loadDialogs();
+    void loadDialogs();
     const fromQuery = new URLSearchParams(location.search).get('dialog');
     const fromPath = location.pathname.split('/')[2];
     const dialogId = fromQuery || fromPath;
@@ -40,12 +44,12 @@ export function Messages() {
       const data = (event as CustomEvent<Record<string, unknown>>).detail;
       if (!data) return;
       if (data.type === 'message') {
-        void loadDialogs();
+        void loadRef.current();
         if (data.dialogId === selectedRef.current) {
           endpoints.messages(String(data.dialogId)).then(setMessages).catch((e: Error) => setError(e.message));
         }
       } else if (data.type === 'notification') {
-        void loadDialogs();
+        void loadRef.current();
       }
     };
     window.addEventListener('app:realtime', onRealtime);

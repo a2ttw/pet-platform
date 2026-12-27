@@ -13,11 +13,11 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Field } from '../components/Field';
 import { Modal } from '../components/Modal';
+import { Pager } from '../components/Pager';
+import { formatRuDate } from '../lib/date';
 import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS, STATUS_LABEL, breedingLabel } from '../lib/status';
 
-const formatDate = (value: string | null) => value
-  ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long' }).format(new Date(value))
-  : '—';
+const formatDate = (value: string | null) => formatRuDate(value);
 const SEX_LABELS: Record<string, string> = { MALE: 'Мужской', FEMALE: 'Женский', UNKNOWN: 'Не указан' };
 const SIZE_LABELS: Record<string, string> = { SMALL: 'Мелкий', MEDIUM: 'Средний', LARGE: 'Крупный' };
 const yesNo = (value: boolean) => value ? 'Да' : 'Нет';
@@ -66,6 +66,8 @@ export function Admin() {
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [dictType, setDictType] = useState<string>('species');
   const [dictItems, setDictItems] = useState<DictionaryItem[]>([]);
+  const [dictPage, setDictPage] = useState(1);
+  const [dictLimit, setDictLimit] = useState(20);
   const [dictName, setDictName] = useState('');
   const [dictSpecies, setDictSpecies] = useState('');
   const [allSpecies, setAllSpecies] = useState<DictionaryItem[]>([]);
@@ -74,6 +76,13 @@ export function Admin() {
   const [rejecting, setRejecting] = useState<{ id: string; name: string } | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [denied, setDenied] = useState(false);
+  const [paging, setPaging] = useState({
+    queue: { page: 1, limit: 12, total: 0, pages: 1 },
+    complaints: { page: 1, limit: 12, total: 0, pages: 1 },
+    users: { page: 1, limit: 20, total: 0, pages: 1 },
+    pets: { page: 1, limit: 20, total: 0, pages: 1 },
+    audit: { page: 1, limit: 20, total: 0, pages: 1 },
+  });
 
   const flagsFromListing = (item: Listing): Record<string, string> => ({
     vaccinationStatus: item.vaccination_status,
@@ -82,19 +91,50 @@ export function Admin() {
   });
 
   const fail = (e: Error) => setError(e.message);
-  const loadQueue = () => endpoints.queue().then((items) => {
-    setQueue(items);
-    setQueueFlags(Object.fromEntries(items.map((item) => [item.id, flagsFromListing(item)])));
+  const applyPaging = (key: keyof typeof paging, info: { page: number; limit: number; total: number; pages: number }) =>
+    setPaging((prev) => ({ ...prev, [key]: info }));
+
+  const isEmptyLastPage = (result: { items: unknown[]; page: number; total: number }) =>
+    !result.items.length && result.page > 1 && result.total > 0;
+
+  const loadQueue = (page = paging.queue.page, limit = paging.queue.limit): Promise<void> =>
+    endpoints.queue(page, limit).then((result): void => {
+      if (isEmptyLastPage(result)) { void loadQueue(result.page - 1, result.limit); return; }
+      applyPaging('queue', result);
+      setQueue(result.items);
+      setQueueFlags(Object.fromEntries(result.items.map((item) => [item.id, flagsFromListing(item)])));
+    }).catch(fail);
+  const loadPets = (page = paging.pets.page, limit = paging.pets.limit): Promise<void> =>
+    endpoints.adminPets(page, limit).then((result): void => {
+      if (isEmptyLastPage(result)) { void loadPets(result.page - 1, result.limit); return; }
+      applyPaging('pets', result);
+      setPets(result.items);
+      setPetId((current) => current && result.items.some((item) => item.id === current)
+        ? current : (result.items[0]?.id || ''));
+    }).catch(fail);
+  const loadComplaints = (status: 'open' | 'resolved' | 'all' = complaintFilter,
+    page = paging.complaints.page, limit = paging.complaints.limit): Promise<void> =>
+    endpoints.complaints(status, page, limit).then((result): void => {
+      if (isEmptyLastPage(result)) { void loadComplaints(status, result.page - 1, result.limit); return; }
+      applyPaging('complaints', result);
+      setComplaints(result.items);
+    }).catch(fail);
+  const loadUsers = (page = paging.users.page, limit = paging.users.limit): Promise<void> =>
+    endpoints.adminUsers(page, limit).then((result): void => {
+      if (isEmptyLastPage(result)) { void loadUsers(result.page - 1, result.limit); return; }
+      applyPaging('users', result);
+      setUsers(result.items);
+    }).catch(fail);
+  const loadAudit = (page = paging.audit.page, limit = paging.audit.limit): Promise<void> =>
+    endpoints.adminAudit(page, limit).then((result): void => {
+      if (isEmptyLastPage(result)) { void loadAudit(result.page - 1, result.limit); return; }
+      applyPaging('audit', result);
+      setAudit(result.items);
+    }).catch(fail);
+  const loadDict = (type: string) => endpoints.adminDictionary(type).then((items) => {
+    setDictItems(items);
+    setDictPage((current) => Math.min(current, Math.max(1, Math.ceil(items.length / dictLimit))));
   }).catch(fail);
-  const loadPets = () => endpoints.adminPets().then((items) => {
-    setPets(items);
-    if (items[0]) setPetId((current) => current || items[0].id);
-  }).catch(fail);
-  const loadComplaints = (status: 'open' | 'resolved' | 'all' = complaintFilter) =>
-    endpoints.complaints(status).then(setComplaints).catch(fail);
-  const loadUsers = () => endpoints.adminUsers().then(setUsers).catch(fail);
-  const loadAudit = () => endpoints.adminAudit().then(setAudit).catch(fail);
-  const loadDict = (type: string) => endpoints.adminDictionary(type).then(setDictItems).catch(fail);
 
   useEffect(() => {
     endpoints.me().then((me) => {
@@ -127,11 +167,11 @@ export function Admin() {
   const loadTab = (next: Tab) => {
     setTab(next);
     setError(''); setNotice('');
-    if (next === 'moderation') loadQueue();
-    if (next === 'verification') loadPets();
-    if (next === 'complaints') loadComplaints();
-    if (next === 'users') loadUsers();
-    if (next === 'audit') loadAudit();
+    if (next === 'moderation') loadQueue(1);
+    if (next === 'verification') loadPets(1);
+    if (next === 'complaints') loadComplaints(complaintFilter, 1);
+    if (next === 'users') loadUsers(1);
+    if (next === 'audit') loadAudit(1);
     if (next === 'dictionaries') loadDict(dictType);
   };
 
@@ -173,7 +213,7 @@ export function Admin() {
   const changeComplaintFilter = (status: 'open' | 'resolved' | 'all') => {
     setComplaintFilter(status);
     setComplaintErrors({});
-    loadComplaints(status);
+    loadComplaints(status, 1);
   };
 
   const resolveComplaint = (id: string) => {
@@ -346,10 +386,20 @@ export function Admin() {
               </Card>
             );
           }) : <p className="card-meta">Анкет на модерации нет.</p>}
+          <Pager
+            page={paging.queue.page}
+            pages={paging.queue.pages}
+            total={paging.queue.total}
+            limit={paging.queue.limit}
+            label="Страницы очереди модерации"
+            onPage={(page) => loadQueue(page)}
+            onLimit={(limit) => loadQueue(1, limit)}
+          />
         </>
       )}
 
       {tab === 'verification' && (
+        <>
         <Card className="form form-wide">
           <h2>Достоверность сведений</h2>
           <p className="card-meta">Статусы можно менять вручную для любого питомца. Для анкет на модерации те же статусы доступны внутри карточки во вкладке «Модерация».</p>
@@ -368,6 +418,16 @@ export function Admin() {
           <p className="card-meta">Модерация анкеты: <Badge status={pets.find((p) => p.id === petId)?.moderation_status || null} /> (ставится решением в модерации)</p>
           <Button disabled={!petId} onClick={saveFlags}>Сохранить статусы</Button>
         </Card>
+        <Pager
+          page={paging.pets.page}
+          pages={paging.pets.pages}
+          total={paging.pets.total}
+          limit={paging.pets.limit}
+          label="Страницы карточек"
+          onPage={(page) => loadPets(page)}
+          onLimit={(limit) => loadPets(1, limit)}
+        />
+        </>
       )}
 
       {tab === 'complaints' && (
@@ -423,10 +483,20 @@ export function Admin() {
               </Card>
             );
           }) : <p className="card-meta">Жалоб нет.</p>}
+          <Pager
+            page={paging.complaints.page}
+            pages={paging.complaints.pages}
+            total={paging.complaints.total}
+            limit={paging.complaints.limit}
+            label="Страницы жалоб"
+            onPage={(page) => loadComplaints(complaintFilter, page)}
+            onLimit={(limit) => loadComplaints(complaintFilter, 1, limit)}
+          />
         </>
       )}
 
       {tab === 'users' && (
+        <>
         <Card className="pets-table-card">
           <table className="table">
             <thead><tr><th>Имя</th><th>Email</th><th>Роль</th><th>Доступ</th><th>Email подтверждён</th><th>Действие</th></tr></thead>
@@ -450,6 +520,16 @@ export function Admin() {
             </tbody>
           </table>
         </Card>
+        <Pager
+          page={paging.users.page}
+          pages={paging.users.pages}
+          total={paging.users.total}
+          limit={paging.users.limit}
+          label="Страницы пользователей"
+          onPage={(page) => loadUsers(page)}
+          onLimit={(limit) => loadUsers(1, limit)}
+        />
+        </>
       )}
 
       {tab === 'dictionaries' && (
@@ -457,7 +537,7 @@ export function Admin() {
           <h2>Справочники</h2>
           <div className="form-row">
             <Field id="dict-type" label="Справочник">
-              <select id="dict-type" value={dictType} onChange={(e) => { setDictType(e.target.value); loadDict(e.target.value); }}>
+              <select id="dict-type" value={dictType} onChange={(e) => { setDictType(e.target.value); setDictPage(1); loadDict(e.target.value); }}>
                 {DICT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </Field>
@@ -484,7 +564,7 @@ export function Admin() {
           <table className="table">
             <thead><tr><th>Название</th><th>Вид</th><th>Используется</th><th>{''}</th></tr></thead>
             <tbody>
-              {dictItems.map((item) => (
+              {dictItems.slice((dictPage - 1) * dictLimit, dictPage * dictLimit).map((item) => (
                 <tr key={item.id}>
                   <td>{item.name}</td><td>{item.species || '—'}</td><td>{item.usage_count ?? 0}</td>
                   <td>{!item.fixed && <Button variant="danger" onClick={() => endpoints.deleteDictionaryItem(dictType, item.id).then(() => { setNotice('Запись удалена.'); return loadDict(dictType); }).catch(fail)}>Удалить</Button>}</td>
@@ -492,10 +572,20 @@ export function Admin() {
               ))}
             </tbody>
           </table>
+          <Pager
+            page={dictPage}
+            pages={Math.max(1, Math.ceil(dictItems.length / dictLimit))}
+            total={dictItems.length}
+            limit={dictLimit}
+            label="Страницы справочника"
+            onPage={setDictPage}
+            onLimit={(limit) => { setDictLimit(limit); setDictPage(1); }}
+          />
         </Card>
       )}
 
       {tab === 'audit' && (
+        <>
         <Card className="pets-table-card">
           <table className="table">
             <thead><tr><th>Дата</th><th>Пользователь</th><th>Действие</th><th>Объект</th></tr></thead>
@@ -511,6 +601,16 @@ export function Admin() {
             </tbody>
           </table>
         </Card>
+        <Pager
+          page={paging.audit.page}
+          pages={paging.audit.pages}
+          total={paging.audit.total}
+          limit={paging.audit.limit}
+          label="Страницы журнала"
+          onPage={(page) => loadAudit(page)}
+          onLimit={(limit) => loadAudit(1, limit)}
+        />
+        </>
       )}
 
       {rejecting && (

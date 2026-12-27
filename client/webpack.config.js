@@ -21,6 +21,30 @@ module.exports = (_env, argv) => ({
     ],
   },
   plugins: [new HtmlWebpackPlugin({ template: './public/index.html' })],
+  // React 19 + react-dom в минифицированном виде ~214 КБ (gzip ~67 КБ); бюджет 300 КБ на entrypoint реалистичен.
+  performance: {
+    hints: argv.mode === 'production' ? 'warning' : false,
+    maxAssetSize: 244 * 1024,
+    maxEntrypointSize: 300 * 1024,
+  },
+  optimization: {
+    runtimeChunk: 'single',
+    splitChunks: {
+      chunks: 'all',
+      cacheGroups: {
+        react: {
+          test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+          name: 'react',
+          priority: 30,
+        },
+        vendor: {
+          test: /[\\/]node_modules[\\/]/,
+          name: 'vendor',
+          priority: 10,
+        },
+      },
+    },
+  },
   devServer: {
     port: 3002,
     historyApiFallback: true,

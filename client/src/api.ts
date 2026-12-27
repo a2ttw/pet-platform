@@ -58,7 +58,7 @@ async function refreshSession(): Promise<void> {
   await refreshing;
 }
 
-export async function api<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
+async function rawFetch(path: string, options: RequestInit = {}, retry = true): Promise<Response> {
   // Обновляем просроченный токен до запроса, чтобы не получать 401 в консоли.
   if (session && tokenExpiresAt(session.accessToken) < Date.now() + 30_000) await refreshSession();
   const headers = new Headers(options.headers);
@@ -70,15 +70,34 @@ export async function api<T>(path: string, options: RequestInit = {}, retry = tr
   const response = await fetch(`${BASE}${path}`, { ...options, headers });
   if (response.status === 401 && retry && session) {
     await refreshSession();
-    if (session) return api<T>(path, options, false);
+    if (session) return rawFetch(path, options, false);
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(body.error || `Ошибка ${response.status}`);
   }
+  return response;
+}
+
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await rawFetch(path, options);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+/** Возвращает массив вместе с метаданными пагинации из заголовков ответа. */
+export async function apiPaged<T>(path: string, options: RequestInit = {}): Promise<Paged<T>> {
+  const response = await rawFetch(path, options);
+  const items = (await response.json()) as T;
+  const query = new URL(path, 'http://localhost').searchParams;
+  const total = Number(response.headers.get('X-Total-Count') ?? (items as unknown as unknown[]).length);
+  const page = Number(response.headers.get('X-Page') ?? query.get('page') ?? 1);
+  const limit = Number(response.headers.get('X-Page-Size') ?? query.get('limit') ?? 20);
+  const pages = Number(response.headers.get('X-Total-Pages') ?? Math.max(1, Math.ceil(total / limit)));
+  return { items, total, page, limit, pages };
+}
+
+const pageParams = (page = 1, limit = 20) => `page=${page}&limit=${limit}`;
 
 export const endpoints = {
   login: (email: string, password: string) =>
@@ -92,13 +111,13 @@ export const endpoints = {
       body: JSON.stringify({ email, password, name, consent }),
     }),
   me: () => api<{ id: string; name: string; email: string; role: string }>('/auth/me'),
-  pets: () => api<Pet[]>('/pets'),
+  pets: (page = 1, limit = 12) => apiPaged<Pet[]>(`/pets?${pageParams(page, limit)}`),
   createPet: (data: Record<string, unknown>) => api<Pet>('/pets', { method: 'POST', body: JSON.stringify(data) }),
   updatePet: (id: string, data: Record<string, unknown>) =>
     api<Pet>(`/pets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   catalog: (params: URLSearchParams) => api<CatalogPage>(`/catalog?${params.toString()}`),
   publicPet: (id: string) => api<PublicPet>(`/catalog/${id}`),
-  queue: () => api<Listing[]>('/moderation/queue'),
+  queue: (page = 1, limit = 12) => apiPaged<Listing[]>(`/moderation/queue?${pageParams(page, limit)}`),
   moderate: (id: string, decision: string, reason?: string) =>
     api(`/moderation/listings/${id}`, { method: 'PATCH', body: JSON.stringify({ decision, reason }) }),
   resetPassword: (token: string, password: string) =>
@@ -133,7 +152,7 @@ export const endpoints = {
     api(`/moderation/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 
   wsToken: () => api<{ token: string }>('/auth/ws-token', { method: 'POST' }),
-  dialogs: () => api<Dialog[]>('/dialogs'),
+  dialogsAll: () => api<Dialog[]>('/dialogs?limit=100'),
   createDialog: (participantId: string) =>
     api<{ id: string }>('/dialogs', { method: 'POST', body: JSON.stringify({ participantId }) }),
   messages: (dialogId: string) => api<ChatMessage[]>(`/dialogs/${dialogId}/messages`),
@@ -141,19 +160,20 @@ export const endpoints = {
     api(`/dialogs/${dialogId}/messages`, { method: 'POST', body: JSON.stringify({ text }) }),
   markDialogRead: (dialogId: string) => api(`/dialogs/${dialogId}/read`, { method: 'PATCH' }),
 
-  notifications: (unreadOnly = false) => api<Notification[]>(`/notifications?unreadOnly=${unreadOnly}`),
+  notifications: (unreadOnly = false, page = 1, limit = 20) =>
+    apiPaged<Notification[]>(`/notifications?unreadOnly=${unreadOnly}&${pageParams(page, limit)}`),
   readNotification: (id: string) => api(`/notifications/${id}/read`, { method: 'PATCH' }),
   readAllNotifications: () => api('/notifications/read-all', { method: 'PATCH' }),
 
-  complaints: (status: 'open' | 'resolved' | 'all' = 'open') =>
-    api<Complaint[]>(`/complaints?status=${status}`),
+  complaints: (status: 'open' | 'resolved' | 'all' = 'open', page = 1, limit = 12) =>
+    apiPaged<Complaint[]>(`/complaints?status=${status}&${pageParams(page, limit)}`),
   createComplaint: (data: { reason: string; targetType: 'LISTING' | 'COMMENT' | 'USER'; targetId: string; text: string }) =>
     api('/complaints', { method: 'POST', body: JSON.stringify(data) }),
   resolveComplaint: (id: string, data: { decision: string; action: string; resolution: string }) =>
     api(`/complaints/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-  adminPets: () => api<Pet[]>('/admin/pets'),
-  adminUsers: () => api<AdminUser[]>('/admin/users'),
-  adminAudit: () => api<AuditEntry[]>('/admin/audit'),
+  adminPets: (page = 1, limit = 20) => apiPaged<Pet[]>(`/admin/pets?${pageParams(page, limit)}`),
+  adminUsers: (page = 1, limit = 20) => apiPaged<AdminUser[]>(`/admin/users?${pageParams(page, limit)}`),
+  adminAudit: (page = 1, limit = 20) => apiPaged<AuditEntry[]>(`/admin/audit?${pageParams(page, limit)}`),
   adminDictionary: (type: string) => api<DictionaryItem[]>(`/admin/dictionaries/${type}`),
   createDictionaryItem: (type: string, data: { name: string; speciesId?: string }) =>
     api(`/admin/dictionaries/${type}`, { method: 'POST', body: JSON.stringify(data) }),
@@ -169,7 +189,9 @@ export interface Pet {
   name: string;
   owner?: string;
   species: string;
+  breed_id?: string;
   breed: string;
+  region_id?: string;
   sex: string;
   listing_status: string | null;
   has_photo: boolean;
@@ -215,6 +237,13 @@ export interface CatalogItem {
   sex: string;
   birth_date: string | null;
   photo_id: string | null;
+}
+export interface Paged<T> {
+  items: T;
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
 }
 export interface CatalogPage {
   items: CatalogItem[];

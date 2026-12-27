@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { endpoints, type Notification } from '../api';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
+import { Pager } from '../components/Pager';
 
 const typeLabels: Record<string, string> = {
   MESSAGE: 'Сообщение',
@@ -21,38 +22,49 @@ export function Notifications() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [paging, setPaging] = useState({ page: 1, limit: 20, total: 0, pages: 1 });
+  const [unreadTotal, setUnreadTotal] = useState(0);
 
-  const load = () => endpoints.notifications().then((all) => {
-    // Стабильный порядок по дате: прочитанные не «исчезают» и не прыгают в конец.
-    setItems([...all].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
-  }).catch((e: Error) => setError(e.message));
-  useEffect(() => { load(); }, []);
+  const loadRef = useRef<(page?: number, limit?: number) => Promise<void>>(async () => undefined);
+  const loadUnread = () => endpoints.notifications(true, 1, 1).then((r) => setUnreadTotal(r.total)).catch(() => undefined);
+  const load = (page = paging.page, limit = paging.limit, unreadOnly = filter === 'unread'): Promise<void> =>
+    endpoints.notifications(unreadOnly, page, limit).then((result): void => {
+      if (!result.items.length && result.page > 1 && result.total > 0) {
+        void load(result.page - 1, result.limit, unreadOnly);
+        return;
+      }
+      setItems(result.items);
+      setPaging({ page: result.page, limit: result.limit, total: result.total, pages: result.pages });
+      loadUnread();
+    }).catch((e: Error) => setError(e.message));
+  loadRef.current = (page, limit) => load(page, limit);
+
+  useEffect(() => { void load(1); }, []);
   useEffect(() => {
     const onRealtime = (event: Event) => {
       const data = (event as CustomEvent<Record<string, unknown>>).detail;
-      if (data?.type === 'notification' || data?.type === 'message') load();
+      if (data?.type === 'notification' || data?.type === 'message') void loadRef.current();
     };
     window.addEventListener('app:realtime', onRealtime);
     return () => window.removeEventListener('app:realtime', onRealtime);
   }, []);
 
-  const unreadCount = items.filter((item) => !item.is_read).length;
-  const visible = filter === 'all' ? items : items.filter((item) => !item.is_read);
+  const visible = items;
 
   return (
     <>
       <h1>Уведомления</h1>
       <p className="card-meta">
-        Всего: {items.length} · Непрочитано: {unreadCount}. Прочитанные уведомления остаются в списке.
+        Всего: {paging.total} · Непрочитано: {unreadTotal}. Прочитанные уведомления остаются в списке.
       </p>
       {error && <p className="error" role="status" aria-live="polite">{error}</p>}
       {notice && <p className="notice" role="status">{notice}</p>}
 
       <div className="cabinet-toolbar">
         <div className="view-switch" aria-label="Фильтр уведомлений">
-          <Button variant={filter === 'all' ? 'primary' : 'secondary'} onClick={() => setFilter('all')}>Все</Button>
-          <Button variant={filter === 'unread' ? 'primary' : 'secondary'} onClick={() => setFilter('unread')}>
-            Непрочитанные ({unreadCount})
+          <Button variant={filter === 'all' ? 'primary' : 'secondary'} onClick={() => { setFilter('all'); setPaging((p) => ({ ...p, page: 1 })); void load(1, paging.limit, false); }}>Все</Button>
+          <Button variant={filter === 'unread' ? 'primary' : 'secondary'} onClick={() => { setFilter('unread'); setPaging((p) => ({ ...p, page: 1 })); void load(1, paging.limit, true); }}>
+            Непрочитанные ({unreadTotal})
           </Button>
         </div>
         <Button variant="secondary" onClick={() => endpoints.readAllNotifications().then(() => { setNotice('Все уведомления отмечены прочитанными.'); return load(); }).catch((e: Error) => setError(e.message))}>
@@ -91,6 +103,15 @@ export function Notifications() {
           <p>{filter === 'unread' ? 'Непрочитанных уведомлений нет.' : 'Уведомлений нет.'}</p>
         </Card>
       )}
+      <Pager
+        page={paging.page}
+        pages={paging.pages}
+        total={paging.total}
+        limit={paging.limit}
+        label="Страницы уведомлений"
+        onPage={(page) => load(page)}
+        onLimit={(limit) => load(1, limit)}
+      />
     </>
   );
 }

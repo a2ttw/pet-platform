@@ -1,8 +1,9 @@
 import type { CatalogItem } from '../api';
+import { parseRuDate } from '../lib/date';
 
 const ageLabel = (birthDate: string | null): string | null => {
   if (!birthDate) return null;
-  const years = Math.floor((Date.now() - new Date(birthDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+  const years = Math.floor((Date.now() - parseRuDate(birthDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000));
   if (years < 1) return 'до 1 года';
   return `${years} ${years === 1 ? 'год' : years < 5 ? 'года' : 'лет'}`;
 };

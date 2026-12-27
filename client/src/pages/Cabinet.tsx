@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Field } from '../components/Field';
 import { Modal } from '../components/Modal';
+import { Pager } from '../components/Pager';
 import { PetModal } from '../components/PetModal';
 
 const emptyForm = {
@@ -16,12 +17,18 @@ const emptyForm = {
 
 type FormState = typeof emptyForm;
 
+const toDateInput = (value: string | null | undefined): string => {
+  if (!value) return '';
+  if (typeof value === 'string') return value.slice(0, 10);
+  return '';
+};
+
 const petToForm = (pet: Pet): FormState => ({
   name: pet.name,
-  breedId: '', // порода хранится как название; при редактировании можно выбрать заново
-  regionId: '',
+  breedId: pet.breed_id || '',
+  regionId: pet.region_id || '',
   sex: pet.sex,
-  birthDate: pet.birth_date || '',
+  birthDate: toDateInput(pet.birth_date),
   color: pet.color || '',
   weightKg: pet.weight_kg || '',
   heightCm: pet.height_cm ? String(pet.height_cm) : '',
@@ -68,9 +75,18 @@ export function Cabinet() {
   const [editingDocs, setEditingDocs] = useState<NonNullable<Pet['documents']>>([]);
   const [mainPhotoId, setMainPhotoId] = useState('');
   const [fileTokens, setFileTokens] = useState<Record<string, string>>({});
+  const [paging, setPaging] = useState({ page: 1, limit: 12, total: 0, pages: 1 });
 
   const fail = (e: Error) => setError(e.message);
-  const loadPets = () => endpoints.pets().then(setPets).catch(fail);
+  const loadPets = (page = paging.page, limit = paging.limit): Promise<void> =>
+    endpoints.pets(page, limit).then((result): void => {
+      if (!result.items.length && result.page > 1 && result.total > 0) {
+        void loadPets(result.page - 1, result.limit);
+        return;
+      }
+      setPets(result.items);
+      setPaging({ page: result.page, limit: result.limit, total: result.total, pages: result.pages });
+    }).catch(fail);
 
   useEffect(() => {
     if (!auth.session) {
@@ -460,6 +476,15 @@ export function Cabinet() {
           </table>
         </Card>
       )}
+      <Pager
+        page={paging.page}
+        pages={paging.pages}
+        total={paging.total}
+        limit={paging.limit}
+        label="Страницы карточек"
+        onPage={(page) => loadPets(page, paging.limit)}
+        onLimit={(limit) => loadPets(1, limit)}
+      />
       {selectedPet && (
         <PetModal pet={selectedPet} onClose={() => setSelectedPet(null)} onComment={setSelectedPet} />
       )}

@@ -1,4 +1,7 @@
-import { Pool } from 'pg';
+import { Pool, types } from 'pg';
+
+// DATE (OID 1082) отдаём строкой YYYY-MM-DD: <input type="date"> и Zod .date() ожидают именно её.
+types.setTypeParser(1082, (value: string) => value);
 import { config } from '../config/env';
 
 export const pool = new Pool({

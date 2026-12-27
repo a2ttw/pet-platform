@@ -4,6 +4,7 @@ import { badRequest, forbidden, notFound } from '../../common/errors';
 import { pool } from '../../db/pool';
 import { asyncRoute } from '../../middleware/async';
 import { broadcast } from '../../realtime';
+import { setPagingHeaders } from '../../common/paging';
 import { requireAuth } from '../../middleware/auth';
 
 export const messagesRouter = Router();
@@ -74,7 +75,7 @@ messagesRouter.get(
   asyncRoute(async (req, res) => {
     const paging = z.object({
       page: z.coerce.number().int().min(1).default(1),
-      limit: z.coerce.number().int().min(1).max(50).default(20),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
     }).parse(req.query);
     const result = await pool.query(
       `SELECT d.id, d.created_at, d.last_message_at, u.name AS interlocutor, u.id AS interlocutor_id,
@@ -89,6 +90,11 @@ messagesRouter.get(
         LIMIT $2 OFFSET $3`,
       [req.user!.sub, paging.limit, (paging.page - 1) * paging.limit],
     );
+    const total = await pool.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM participant WHERE user_id = $1',
+      [req.user!.sub],
+    );
+    setPagingHeaders(res, Number(total.rows[0].count), paging.page, paging.limit);
     res.json(result.rows);
   }),
 );

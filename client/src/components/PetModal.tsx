@@ -5,9 +5,9 @@ import { Badge } from './Badge';
 import { ComplaintButton } from './ComplaintButton';
 import { Button } from './Button';
 
-const date = (value: string | null) => value
-  ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long' }).format(new Date(value))
-  : 'не указана';
+import { formatRuDate } from '../lib/date';
+
+const date = (value: string | null) => formatRuDate(value, { dateStyle: 'long' }, 'не указана');
 
 export function PetModal({
   pet,

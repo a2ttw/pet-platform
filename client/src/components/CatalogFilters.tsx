@@ -19,10 +19,11 @@ export interface CatalogFilterState {
   ageFrom: string;
   ageTo: string;
   page: number;
+  limit: number;
 }
 
 export const emptyFilters: CatalogFilterState = {
-  q: '', species: '', breedId: '', regionId: '', sex: '', ageFrom: '', ageTo: '', page: 1,
+  q: '', species: '', breedId: '', regionId: '', sex: '', ageFrom: '', ageTo: '', page: 1, limit: 12,
 };
 
 export function CatalogFilters({
